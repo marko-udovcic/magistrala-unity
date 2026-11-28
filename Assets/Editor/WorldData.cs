@@ -288,7 +288,7 @@ namespace Magistrala.EditorTools
 
     public static class Glb
     {
-        public static List<GlbMesh> Read(string path)
+        public static List<GlbMesh> Read(string path, bool smooth = true)
         {
             var b = File.ReadAllBytes(path);
             int jl = BitConverter.ToInt32(b, 12);
@@ -315,6 +315,8 @@ namespace Magistrala.EditorTools
                 else { gm.idx = new int[gm.pos.Length]; for (int i = 0; i < gm.idx.Length; i++) gm.idx[i] = i; }
                 outL.Add(gm);
             }
+            // (the package's noisy side-street mouths: smoothed asphalt, paint back on it — GlbRibs, 28. 11.)
+            if (smooth) GlbRibs.Smooth(Path.GetFileName(path), outL);
             return outL;
         }
 

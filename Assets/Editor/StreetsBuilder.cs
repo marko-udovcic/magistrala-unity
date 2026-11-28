@@ -1193,13 +1193,48 @@ namespace Magistrala.EditorTools
             double R = 0; foreach (var k in adj[ni]) R = Math.Max(R, edges[k].sp.halfWidth);
             R += 1.2; if (rbR > 0) R = Math.Max(R + 1, rbR);
             double y = nd.y - .025; int K = rbR > 0 ? 40 : 20; int before = tris;
+            // rebra 28. 11.: the disc was flat at the node's height, its rim up to 0.7 m over the ribbons of arms that climb / fall away
+            // (Fulgencija Careva × Mertza 0.24 m, Gaji 0.68 m: a kerb across the street). Now a cone: the rim at each arm's own height
+            // R out along it, between two arms by angle, all 2.5 cm under the ribbons (which keep drawing on top). Roundabouts stay flat.
+            var spokes = new List<(double ang, double y)>();
+            if (rbR <= 0)
+                foreach (var k in adj[ni])
+                {
+                    var q = edges[k];
+                    var ends = new List<bool>(); if (nIdx[q.a] == ni) ends.Add(true); if (nIdx[q.b] == ni) ends.Add(false);
+                    foreach (bool atA in ends)
+                    {
+                        var pr = PointAt(k, atA ? Math.Min(q.L, R) : Math.Max(0, q.L - R)); var pd = PointAt(k, atA ? Math.Min(q.L, 2) : Math.Max(0, q.L - 2));
+                        double dx = pd.x - nd.x, dz = pd.z - nd.z; if (dx * dx + dz * dz < .01) continue;
+                        spokes.Add((Math.Atan2(dz, dx), pr.y - .025));
+                    }
+                }
+            spokes.Sort((p1, p2) => p1.ang.CompareTo(p2.ang));
+            double RimY(double a)
+            {
+                if (spokes.Count == 0) return y; if (spokes.Count == 1) return spokes[0].y;
+                for (int i = 0; i < spokes.Count; i++)
+                {
+                    var A = spokes[i]; var B = spokes[(i + 1) % spokes.Count];
+                    double span = B.ang - A.ang; if (span <= 0) span += Math.PI * 2;
+                    double d = a - A.ang; while (d < 0) d += Math.PI * 2; while (d >= Math.PI * 2) d -= Math.PI * 2;
+                    if (d <= span) return A.y + (B.y - A.y) * (span < 1e-6 ? 0 : d / span);
+                }
+                return y;
+            }
             var c = new G(nd.x, y, nd.z);
             for (int k = 0; k < K; k++)
             {
                 double a0 = k * Math.PI * 2 / K, a1 = (k + 1) * Math.PI * 2 / K;
-                Tri(MAT_ASPHALT, c, new G(nd.x + Math.Cos(a0) * R, y, nd.z + Math.Sin(a0) * R), new G(nd.x + Math.Cos(a1) * R, y, nd.z + Math.Sin(a1) * R), Vector3.up, Drop.Owned, true);
+                Tri(MAT_ASPHALT, c, new G(nd.x + Math.Cos(a0) * R, RimY(a0), nd.z + Math.Sin(a0) * R), new G(nd.x + Math.Cos(a1) * R, RimY(a1), nd.z + Math.Sin(a1) * R), Vector3.up, Drop.Owned, true);
             }
-            if (tris > before) { discs++; Carve(nd.x, nd.z, y, nd.x, nd.z, y, R + 1.6); }
+            if (tris > before)
+            {
+                discs++; Carve(nd.x, nd.z, y, nd.x, nd.z, y, R + 1.6);
+                // (the ground under the cone: a spoke per rim point, lowered under its own height — the flat capsule above at the node's
+                // height alone left the grass over a falling rim)
+                if (spokes.Count > 0) for (int k = 0; k < K; k++) { double a = k * Math.PI * 2 / K; Carve(nd.x, nd.z, y, nd.x + Math.Cos(a) * R, nd.z + Math.Sin(a) * R, RimY(a), 1.6); }
+            }
             if (rbR > 0) { Island(nd.x, y, nd.z, Math.Max(2.5, R - 6.5)); return; }
             // fillets between neighbouring arms 45–137° apart
             var arms = new List<(int k, bool fromA, double L, double dx, double dz, double ang, double hw, string type, bool site)>();
