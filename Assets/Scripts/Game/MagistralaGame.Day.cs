@@ -1,5 +1,6 @@
 // The working day of Kaštela (web: game/scenario.ts scenarioTick, ui/hud/MatePhone.tsx, shared economy.ts REGION_CLOCK) and the save.
-//   clock: 660 game minutes (6–17 h) in 66 real minutes → 1/6 game minute per real second; day 0 is a Monday; a new game starts
+//   clock (Marko 28. 11.): 1 game day = 2 real hours → 0.2 game minutes per real second (12×; was 10×: 660 game min in 66 real);
+//   day 0 is Monday 20 September 2027 and each game day turns the calendar on (SunPath: the sun, IsNight = civil night); a new game starts
 //   in the Lukšić warehouse at 5:59 and Zdravko rings at 6:00 with the day's tours.
 //   calls come through Mate's phone (Phone/MatePhone.cs): 6:00 weekdays (until 15 h, once a day, not during a tour), answered → the
 //   approved Q3 choices (Poslovi opens after "Može"), declined → −1 ugled, the tours stay on the warehouse board; unanswered for an
@@ -11,7 +12,7 @@
 //   (faturete 8–20 h, no firm), Sunday is skipped (family, nothing to drive: faza1-odgovori Q10).
 //   save: Application.persistentDataPath/magistrala-save.json (JsonUtility) – day / time, wallet, reputation, call flags,
 //   delivered jobs, the running tour, the stop the truck stands at; loaded on start (old PlayerPrefs wallet migrated once).
-// Test switches: -clock HH:MM  start time · -clockx N  clock N× faster · -call [7]  ring the 6:00 (or the 7:00) call at once
+// Test switches: -clock / -sat HH:MM  start time · -clockx / -satbrzina N  clock N× faster · -datum MM-DD  the calendar's date today · -call [7]  ring the 6:00 (or the 7:00) call at once
 //   -blicajdemo  test posts in the Blicaj group (MagistralaGame.Blicaj.cs) · -phone blicaj  open the phone in that app
 using System;
 using System.Collections.Generic;
@@ -65,23 +66,32 @@ namespace Magistrala.Game
         public List<string> invoices = new List<string>();
         /// Blicaj (MagistralaGame.Blicaj.cs): seen reading the phone while driving – the day of it and how many times that day
         public int phoneWarnDay = -1, phoneWarns;
+        /// the calendar (SunPath.Start = day 0): the game Day that was 20 September; older saves without it start at 20 September
+        public int dateDay0 = NoDate;
+        public const int NoDate = -99999;
     }
 
     public partial class MagistralaGame
     {
-        public const float ClockRate = 660f / (66 * 60); // game minutes per real second (REGION_CLOCK split-kastela)
+        public const float ClockRate = 24f * 60 / (2 * 3600); // game minutes per real second: 1 game day = 2 real hours (Marko 28. 11.)
         static readonly string[] DayNames = { "ponedjeljak", "utorak", "srijeda", "četvrtak", "petak", "subota", "nedjelja" };
 
         public SaveData S { get; private set; } = new SaveData();
         public float ClockMin => S.clockMin;
         public int Day => Mathf.FloorToInt(S.clockMin / 1440);
         public float Hour => (S.clockMin % 1440) / 60f;
-        public static bool IsNight(float clockMin) { float h = (clockMin % 1440) / 60f; return h >= 21 || h < 5.5f; }
+        /// civil night on that game day's date (the sun > 6° under the horizon; 20 Sept ≈ 19:40–6:15): night bonus, ambience
+        public static bool IsNight(float clockMin) { int d = Mathf.FloorToInt(clockMin / 1440); return SunPath.CivilNight(DateOf(d), clockMin - d * 1440); }
+        /// calendar: game Day + CalOffset = days since SunPath.Start (save: dateDay0; test: -datum MM-DD)
+        public static int CalOffset;
+        public static DateTime DateOf(int day) => SunPath.Start.AddDays(day + CalOffset);
+        public DateTime Date => DateOf(Day);
+        public int CalDay => Day + CalOffset;
         public bool FirmHours => Day % 7 < 5 && Hour >= 6 && Hour < 17;
         /// tours on the warehouse board today: firm hours, the morning call dealt with, the day not closed
         public bool ToursOpen => FirmHours && S.answeredDay == Day && S.closedDay != Day;
         public static string Hm(float clockMin) { float m = ((clockMin % 1440) + 1440) % 1440; return $"{(int)(m / 60):00}:{(int)(m % 60):00}"; }
-        public string DayLabel => $"Dan {Day + 1} · {DayNames[Day % 7]} · {Hm(S.clockMin)}";
+        public string DayLabel => $"Dan {Day + 1} · {DayNames[Day % 7]} {SunPath.HrShort(Date)} · {Hm(S.clockMin)}";
 
         public MatePhone Phone { get; private set; }
         float clockX = 1; float saveT = 30;
@@ -221,8 +231,15 @@ namespace Magistrala.Game
         void StartDay()
         {
             clockX = 1;
-            if (Arg("-clockx") is string cx && float.TryParse(cx, NumberStyles.Float, CultureInfo.InvariantCulture, out var x)) clockX = Mathf.Max(0.1f, x);
-            if (Arg("-clock") is string ck)
+            if (S.dateDay0 == SaveData.NoDate) S.dateDay0 = Day; // a new game (Day 0) or an old save: today is 20 September
+            CalOffset = -S.dateDay0;
+            if (Arg("-datum") is string dt && dt.Split('-') is var dp && dp.Length == 2 && int.TryParse(dp[0], out int mo) && int.TryParse(dp[1], out int dd))
+            {
+                var want = new DateTime(mo >= SunPath.Start.Month ? SunPath.Start.Year : SunPath.Start.Year + 1, mo, dd);
+                CalOffset = (want - SunPath.Start).Days - Day;
+            }
+            if ((Arg("-satbrzina") ?? Arg("-clockx")) is string cx && float.TryParse(cx, NumberStyles.Float, CultureInfo.InvariantCulture, out var x)) clockX = Mathf.Max(0.1f, x);
+            if ((Arg("-sat") ?? Arg("-clock")) is string ck)
             {
                 var p = ck.Split(':');
                 if (p.Length == 2 && int.TryParse(p[0], out int hh) && int.TryParse(p[1], out int mm)) S.clockMin = Day * 1440 + hh * 60 + mm;
@@ -240,7 +257,10 @@ namespace Magistrala.Game
             if (Arg("-phone") is string ph) StartCoroutine(OpenPhoneLater(ph));
             // test: -callpick k  answer the next ringing call after 3 s, pick answer k (1-based) 3 s later, end it 3 s later
             if (Arg("-callpick") is string cp && int.TryParse(cp, out int pick)) StartCoroutine(CallPick(pick - 1));
-            Debug.Log($"[day] {DayLabel}, clock ×{clockX:0.#}");
+            // test (day cycle shots): -satniz 06:00,08:00,12:00/oblacno,...  the clock (and the weather) set step by step, a screenshot at
+            //   the end of each step (-satnizshot prefix → prefix_HHMM[_vrijeme].png), -satkorak s per step (8), -satnizpocetak s (20), then quit
+            if (Arg("-satniz") is string sn) StartCoroutine(SatNiz(sn.Split(',')));
+            Debug.Log($"[day] {DayLabel}, {SunPath.Hr(Date)}, clock ×{clockX:0.#}, vrijeme {WeatherPlan.Names[(int)WeatherPlan.Of(CalDay)]}");
         }
 
         System.Collections.IEnumerator OpenPhoneLater(string screen)
@@ -261,6 +281,29 @@ namespace Magistrala.Game
             }
         }
 
+        System.Collections.IEnumerator SatNiz(string[] steps)
+        {
+            float F(string k, float d) => Arg(k) is string v && float.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out var f) ? f : d;
+            float step = F("-satkorak", 8); string pre = Arg("-satnizshot");
+            yield return new WaitForSecondsRealtime(F("-satnizpocetak", 20));
+            foreach (var st in steps)
+            {
+                var p = st.Split('/'); var hm = p[0].Split(':');
+                if (hm.Length != 2 || !int.TryParse(hm[0], out int hh) || !int.TryParse(hm[1], out int mm)) continue;
+                S.clockMin = Day * 1440 + hh * 60 + mm;
+                if (p.Length > 1 && WeatherSystem.Instance)
+                {
+                    string w = p[1];
+                    WeatherSystem.Instance.Set(w.StartsWith("ki") ? WeatherPlan.W.Kisa : w.StartsWith("dj") ? WeatherPlan.W.Djelomicno : w.StartsWith("ob") ? WeatherPlan.W.Oblacno : WeatherPlan.W.Vedro, true);
+                }
+                yield return new WaitForSecondsRealtime(step);
+                var lp = LightPreset.I;
+                Debug.Log($"[satniz] {p[0]} {(p.Length > 1 ? p[1] : "")}: sunce {(lp ? lp.SunElev : 0):F1}° az {(lp ? lp.SunAzim : 0):F0}°, horizont {(lp ? lp.HorizonElev : 0):F1}°, vidljivo {(lp ? lp.SunVisible : 0):F2}, lampe {(lp ? lp.LampLevel : 0):F2}, noć {IsNight(S.clockMin)}, {WeatherSystem.Label}, fps {1f / Mathf.Max(1e-4f, Time.smoothDeltaTime):F0}");
+                if (pre != null) { ScreenCapture.CaptureScreenshot($"{pre}_{hh:00}{mm:00}{(p.Length > 1 ? "_" + p[1] : "")}.png"); yield return new WaitForSecondsRealtime(1); }
+            }
+            if (Has("-satnizkraj")) Application.Quit();
+        }
+
         System.Collections.IEnumerator CallPick(int k)
         {
             while (Phone.Ringing == null) yield return null;
@@ -274,7 +317,7 @@ namespace Magistrala.Game
             Phone = gameObject.AddComponent<MatePhone>();
             Phone.Import(S.phone);
             Phone.clock = () => S.clockMin;
-            Phone.DayText = () => $"{char.ToUpper(DayNames[Day % 7][0])}{DayNames[Day % 7].Substring(1)}, dan {Day + 1}";
+            Phone.DayText = () => $"{char.ToUpper(DayNames[Day % 7][0])}{DayNames[Day % 7].Substring(1)}, {SunPath.Hr(Date)}";
             Phone.toast = Banner;
             Phone.changed = () => SaveNow("phone");
             Phone.openMap = () => { if (GetComponent<WorldMap>() is WorldMap wm) wm.Open(); };
@@ -405,7 +448,7 @@ namespace Magistrala.Game
             bool sat = d % 7 == 5;
             S.clockMin = d * 1440 + (sat ? 7 * 60 + 59 : 5 * 60 + 59);
             DropOffers("end of day");
-            Banner(sat ? "Subota. Nema firme – faturete s Galebom od 8 do 20." : sunday ? $"Nedjelja je bila za obitelj. Novi tjedan: {DayNames[d % 7]}." : $"Novi radni dan: {DayNames[d % 7]}. {Furgon?.label ?? "Furgon"} čeka u Lukšiću.");
+            Banner($"{SunPath.Hr(Date)} · " + (sat ? "Subota. Nema firme – faturete s Galebom od 8 do 20." : sunday ? $"Nedjelja je bila za obitelj. Novi tjedan: {DayNames[d % 7]}." : $"Novi radni dan: {DayNames[d % 7]}. {Furgon?.label ?? "Furgon"} čeka u Lukšiću."));
             Debug.Log($"[day] end of day → {DayLabel}");
             SaveNow("end of day");
         }

@@ -77,7 +77,7 @@ public sealed class TruckHud : MonoBehaviour
     void Rule(float y) => HudStyle.Fill(Row(0, y, CW, 1), Divider);
     static readonly Color Divider = new Color(1, 1, 1, .26f);
     void VRule(float x, float y, float h) => HudStyle.Fill(Row(x, y, 1, h), Divider);
-    static string DayTime(long min) => Days[(int)((min / 1440 % 7 + 7) % 7)] + " " + MagistralaGame.Hm(min);
+    static string DayTime(long min) => Days[(int)((min / 1440 % 7 + 7) % 7)] + " " + Magistrala.SunPath.HrShort(MagistralaGame.DateOf((int)(min / 1440))) + " " + MagistralaGame.Hm(min);
 
     void DrawColumn(MagistralaGame g, float K)
     {
@@ -151,7 +151,7 @@ public sealed class TruckHud : MonoBehaviour
         // Stable planning estimate at 40 km/h, converted with the same clock rate as the simulation.
         // It remains useful while stopped; this is arrival at the GPS target, not the whole multi-stop tour.
         int minutes = Mathf.CeilToInt(Mathf.Max(0, g.RouteMetres) / (40f / 3.6f) * MagistralaGame.ClockRate);
-        Text(27, y, 95, h, tEta.Get(Mathf.FloorToInt(g.ClockMin) + minutes, k => DayTime(k)), 17, Color.white, true);
+        Text(27, y, 95, h, tEta.Get(Mathf.FloorToInt(g.ClockMin) + minutes, k => Days[(int)((k / 1440 % 7 + 7) % 7)] + " " + MagistralaGame.Hm(k)), 17, Color.white, true);
         VRule(124, ArrY + 14, 30);
         Text(124, y, 108, h, tDuration.Get(minutes, k => k >= 60 ? $"{k / 60} h {k % 60} min" : k + " min"), 17, Color.white, true, TextAnchor.MiddleCenter);
         VRule(232, ArrY + 14, 30);
