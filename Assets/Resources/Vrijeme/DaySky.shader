@@ -23,10 +23,11 @@ Shader "Magistrala/DaySky"
         _SunColor("Sun colour × intensity", Color) = (1, 1, 1, 1)
         _MoonDir("Moon direction", Vector) = (0, 0.5, -0.86, 0)
         _NightK("Night", Range(0, 1)) = 0
-        _NightHor("Night horizon", Color) = (0.08, 0.12, 0.27, 1)
-        _NightZen("Night zenith", Color) = (0.02, 0.04, 0.13, 1)
+        _NightHor("Night horizon", Color) = (0.11, 0.16, 0.34, 1)
+        _NightZen("Night zenith", Color) = (0.03, 0.06, 0.18, 1)
         _CloudAmb("Cloud shade colour", Color) = (0.55, 0.62, 0.75, 1)
         _Overcast("Overcast", Range(0, 1)) = 0
+        _SunsetK("Sunset clouds", Range(0, 1)) = 0
         _ZenithMul("Overcast zenith brightness", Float) = 1.3
         _CloudContrast("Overcast mottling", Range(0, 1)) = 0.22
         _Haze("Horizon Haze", Range(0, 1)) = 0.8
@@ -47,7 +48,7 @@ Shader "Magistrala/DaySky"
             TEXTURE2D(_SetTex); SAMPLER(sampler_SetTex);
             float4 _DayTex_HDR, _SetTex_HDR;
             float4 _Tint, _SunDir, _SunColor, _MoonDir, _NightHor, _NightZen, _CloudAmb;
-            float _SetSat, _DayRot, _SetRot, _SetBlend, _DayExp, _SetExp, _Exposure, _HdrClamp, _NightK, _Overcast, _ZenithMul, _CloudContrast, _Haze, _HazePow, _HazeMul;
+            float _SunsetK, _SetSat, _DayRot, _SetRot, _SetBlend, _DayExp, _SetExp, _Exposure, _HdrClamp, _NightK, _Overcast, _ZenithMul, _CloudContrast, _Haze, _HazePow, _HazeMul;
             float _CloudCover; // global (WeatherSystem): 0 clear … 1 full cumulus
 
             struct A { float4 positionOS : POSITION; };
@@ -131,6 +132,25 @@ Shader "Magistrala/DaySky"
                         float a = dens * smoothstep(0.0, 0.12, up);
                         col = lerp(col, c, a);
                     }
+                }
+                // --- sunset clouds (Marko's references): streaks of altocumulus over the whole sky, gold / orange by the sun,
+                // pink-magenta further away, purple-blue opposite; underlit, fading up and towards the zenith
+                UNITY_BRANCH if (_SunsetK > 0.01 && up > 0.0)
+                {
+                    float2 sp = d.xz / (up + 0.06);
+                    float2 sdir = normalize(sunD.xz + 1e-4);
+                    float2 q = float2(dot(sp, sdir), dot(sp, float2(-sdir.y, sdir.x))); // streaks across the sun's direction
+                    q = q * float2(0.9, 0.32) + _Time.y * float2(0.002, 0.0006);
+                    float n = Fbm(q + float2(Fbm(q * 0.7 + 4.2), 0) * 0.8);
+                    float dens = saturate((n - 0.42) * 3.6) * smoothstep(0.0, 0.06, up) * (1 - smoothstep(0.35, 0.85, up));
+                    float a = saturate(sd * 0.5 + 0.5);                 // 1 at the sun, 0 opposite
+                    float3 gold = float3(1.0, 0.45, 0.10), mag = float3(0.80, 0.16, 0.34), pur = float3(0.20, 0.14, 0.40);
+                    float3 cc = a > 0.55 ? lerp(mag, gold, smoothstep(0.55, 0.95, a)) : lerp(pur, mag, smoothstep(0.15, 0.55, a));
+                    float lum = lerp(0.45, 3.4, pow(a, 3)) * (1.1 - up);  // bright near the sun, glowing undersides low down
+                    float k = dens * _SunsetK * (1 - _Overcast) * (1 - _NightK);
+                    col = lerp(col, cc * lum, k * 0.95);
+                    // the sky itself warmer towards the sun, violet opposite (no cream)
+                    col *= lerp(1, lerp(float3(0.42, 0.40, 0.62), float3(1.2, 0.75, 0.45), a), _SunsetK * (1 - _NightK)); // deep, saturated: no cream
                 }
                 // --- night: navy gradient, stars, the moon
                 UNITY_BRANCH if (_NightK > 0.001)

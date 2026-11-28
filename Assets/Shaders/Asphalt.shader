@@ -342,8 +342,9 @@ Shader "Magistrala/Asphalt"
                 float camD = distance(input.positionWS, _WorldSpaceCameraPos);
                 float puddle = smoothstep(0.64, 0.72, pn + tracks * 0.16 + edgeLow * 0.14 + repairs * 0.08) * smoothstep(0.35, 0.9, wet);
                 puddle *= lerp(1.0, 0.3, saturate((camD - 30.0) / 70.0)); // far away the whole film reads as one sheen, not camouflage
-                albedo *= lerp(1.0, 0.55, wet) * (1.0 - 0.3 * puddle);
-                smoothness = lerp(smoothness, max(smoothness, 0.7 - 0.25 * dust), wet);
+                albedo *= lerp(1.0, 0.42, wet) * (1.0 - 0.3 * puddle);
+                // (28. 11.: a 0.7 film mirrored the bright overcast over the whole road – it read white; the film is satin, puddles mirror)
+                smoothness = lerp(smoothness, max(smoothness, 0.56 - 0.2 * dust), wet);
                 smoothness = lerp(smoothness, 0.95, puddle);
                 nTS = normalize(lerp(nTS, float3(0, 0, 1), saturate(wet * 0.45 + puddle)));
                 // rain rings in the puddles: one random impact per 0.3 m cell, two layers; only close up (aliasing far away)

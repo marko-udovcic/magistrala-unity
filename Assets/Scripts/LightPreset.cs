@@ -77,7 +77,8 @@ namespace Magistrala
         public bool Held => golden || night;
         /// the share of the daylight keys (podne / popodne / jutro) in the look: 1 by day, 0 from sunset to dawn
         public float DayK { get; private set; } = 1;
-        static readonly int WindowLightsId = Shader.PropertyToID("_WindowLights");
+        static readonly int WindowLightsId = Shader.PropertyToID("_WindowLights"), GlitterId = Shader.PropertyToID("_LowSunGlitter");
+        static Color Grey(Color c) { float l = c.r * .3f + c.g * .59f + c.b * .11f; return new Color(l, l, l); }
 
         /// the street lamps' level (StreetLights, CabinRig, lit windows): 0 by day, ~.5 as the sun sets, 1 from civil dusk; G .55, Shift+G 1
         public float LampLevel => night ? 1 : golden ? .55f : Mathf.Clamp01((4 - SunElev) / 10f);
@@ -215,11 +216,14 @@ namespace Magistrala
             {
                 fogMode = FogMode.Exponential, temp = 4200, intensity = sunIntensity, sun = new Color(1f, .86f, .72f), shadowStr = .85f,
                 fogD = .00011f, fog = sunsetFog,
-                sky = sunsetSkyAmb * ambMul, eq = Color.Lerp(sunsetHorizon, sunsetSkyAmb, .45f) * .85f * ambMul, ground = new Color(.16f, .13f, .13f) * ambMul,
-                filter = Color.white, exposure = scene.exposure + exposureOff, contrast = scene.contrast + 12, sat = scene.sat + 4, wb = scene.wb + 6,
+                // (29. 11., Marko: the ground went purple at dusk – the HDRI's violet sky light tinted everything. Shade is neutral
+                // blue-grey now; the warmth comes only from the low sun's own light)
+                sky = Color.Lerp(Grey(sunsetSkyAmb), new Color(.30f, .33f, .40f), .5f) * ambMul, eq = Color.Lerp(Grey(sunsetHorizon) * .85f, new Color(.36f, .34f, .33f), .5f) * ambMul,
+                ground = new Color(.15f, .14f, .13f) * ambMul,
+                filter = Color.white, exposure = scene.exposure + exposureOff, contrast = scene.contrast + 10, sat = scene.sat + 2, wb = scene.wb + 3,
                 bloomT = .95f, bloomI = .55f, vig = .22f,
                 // cool violet shadows, warm amber highlights (the ETS2 / film sunset look) instead of one sepia tint
-                splitS = splitShadows, splitH = splitHighlights,
+                splitS = Color.Lerp(splitShadows, new Color(.5f, .5f, .5f), .55f), splitH = Color.Lerp(splitHighlights, new Color(.5f, .5f, .5f), .35f),
                 setBlend = sunsetSky ? 1 : 0, skyExp = 1, skyTint = Color.white, haze = .15f, hazeMul = 1, night = 0,
             };
         }
@@ -254,11 +258,11 @@ namespace Magistrala
         {
             var g = Gold();
             g.intensity = 0; g.temp = 9000; g.shadowStr = .4f;
-            g.sky = new Color(.27f, .31f, .46f); g.eq = new Color(.26f, .25f, .29f); g.ground = new Color(.07f, .065f, .07f);
-            g.fog = morning ? new Color(.36f, .37f, .45f) : new Color(.36f, .32f, .38f); g.fogD = .00014f;
+            g.sky = new Color(.27f, .31f, .40f); g.eq = new Color(.25f, .26f, .28f); g.ground = new Color(.07f, .07f, .07f);
+            g.fog = morning ? new Color(.36f, .38f, .44f) : new Color(.34f, .33f, .38f); g.fogD = .00014f;
             g.exposure = scene.exposure - .02f; g.contrast = scene.contrast + 10; g.sat = scene.sat; g.wb = scene.wb - 1;
             g.bloomT = .9f; g.bloomI = .7f; g.vig = .25f;
-            g.splitS = new Color(.46f, .48f, .56f); g.splitH = new Color(.6f, .53f, .47f);
+            g.splitS = new Color(.48f, .49f, .53f); g.splitH = new Color(.56f, .52f, .48f);
             g.skyExp = .32f; g.skyTint = morning ? new Color(.85f, .88f, 1.05f) : new Color(.95f, .85f, 1f); g.skyNight = .3f; g.haze = .25f; g.night = .4f;
             return g;
         }
@@ -266,11 +270,12 @@ namespace Magistrala
         S NightS()
         {
             var g = Gold();
-            g.temp = 9000; g.intensity = nightSun * 1.6f; g.sun = moon; g.shadowStr = .5f;
-            float nightAmb = this.nightAmb * 1.9f; // (28. 11.: the held Shift+G night read almost black under the clock's darker sky)
+            g.temp = 9000; g.intensity = nightSun * 2.6f; g.sun = moon; g.shadowStr = .55f;
+            float nightAmb = this.nightAmb * 3.2f; // (29. 11.: the night read black; the references keep the buildings faintly visible)
             g.sky = new Color(.16f, .2f, .32f) * nightAmb; g.eq = new Color(.12f, .14f, .2f) * nightAmb; g.ground = new Color(.05f, .05f, .06f) * nightAmb;
             g.fog = new Color(.03f, .035f, .05f); g.fogD = .00016f;
-            g.exposure = scene.exposure + nightExposure + .35f; g.contrast = scene.contrast + 8; // (+.35: the clock's night read near-black on the M2 screen) g.sat = scene.sat - 10; g.wb = scene.wb; // (wb −4 turned the ~3000 K lamp pools white)
+            g.exposure = scene.exposure + nightExposure + .55f; g.contrast = scene.contrast + 6; // (the clock's night read near-black on the M2 screen)
+            g.sat = scene.sat - 6; g.wb = scene.wb; // (wb −4 turned the ~3000 K lamp pools white)
             g.bloomT = .9f; g.bloomI = .9f; g.vig = .28f;
             g.splitS = new Color(.42f, .46f, .6f); g.splitH = new Color(.62f, .55f, .45f);
             g.skyExp = nightSky; g.skyTint = new Color(.7f, .8f, 1.1f); g.skyNight = 1; g.haze = 0; g.night = 1;
@@ -342,7 +347,7 @@ namespace Magistrala
                 look.intensity *= SunVisible * Mathf.SmoothStep(0, 1, Mathf.Clamp01((e + 1.5f) / 3f));
                 look.shadowStr *= Mathf.Lerp(.35f, 1, SunVisible);
             }
-            else { r = SunPath.LightRotation(moonElev, moonAzim); look.temp = 9000; look.sun = moon; look.intensity = nightSun * 1.6f * Mathf.Clamp01((look.night - .4f) / .6f); }
+            else { r = SunPath.LightRotation(moonElev, moonAzim); look.temp = 9000; look.sun = moon; look.intensity = nightSun * 2.6f * Mathf.Clamp01((look.night - .4f) / .6f); }
             Apply(look, r, set, false, force);
         }
 
@@ -382,6 +387,10 @@ namespace Magistrala
             if (vig) vig.intensity.value = s.vig;
             if (split) { split.shadows.Override(s.splitS); split.highlights.Override(s.splitH); split.balance.Override(-15f); }
             Shader.SetGlobalFloat(WindowLightsId, LampLevel);
+            // sunset / moon: the broad glitter path on the sea (Sea.shader), the dramatic sunset clouds (DaySky)
+            float sunsetK = held ? (golden ? 1 : 0) : (1 - DayK) * Mathf.Clamp01((SunElev + 9) / 5f) * Mathf.Clamp01((12 - SunElev) / 6f);
+            Shader.SetGlobalFloat(GlitterId, Mathf.Max(sunsetK, s.night * .6f));
+            if (skyMat) skyMat.SetFloat("_SunsetK", sunsetK);
             bool newSet = set != probeSet;
             probeSet = set; BaseExposure = s.exposure;
             if (probes != null)
