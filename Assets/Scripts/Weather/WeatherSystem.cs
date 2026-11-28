@@ -188,7 +188,8 @@ namespace Magistrala
             else if (b.skybox) RenderSettings.skybox = b.skybox;
             bool rainProbes = s > .6f && rainRefl;
             for (int i = 0; i < probes.Length; i++)
-                if (probes[i]) probes[i].customBakedTexture = rainProbes ? rainRefl : b.probes[i];
+                if (probes[i]) { probes[i].customBakedTexture = rainProbes ? rainRefl : b.probes[i]; probes[i].intensity = Mathf.Lerp(1, .5f, s); }
+            // (29. 11.: the wet road mirrored the bright overcast and read white: the grey sky reflects at half strength)
             RenderSettings.defaultReflectionMode = rainProbes ? DefaultReflectionMode.Custom : b.reflMode;
             RenderSettings.customReflectionTexture = rainProbes ? rainRefl : b.defRefl;
             if (env) DynamicGI.UpdateEnvironment();

@@ -56,6 +56,7 @@ Shader "Magistrala/Sea"
             float _FoamShore;
             float4 _Swell;
         CBUFFER_END
+        float _LowSunGlitter; // global (LightPreset)
         TEXTURE2D(_NormalMap); SAMPLER(sampler_NormalMap);
         struct Attributes
         {
@@ -212,8 +213,9 @@ Shader "Magistrala/Sea"
                                 + 0.20 * float3(diffuse);
             half perceptualRoughness = half(1.0 - saturate(_Smoothness));
             half3 environment = GlossyEnvironmentReflection(half3(r), perceptualRoughness, half(1.0));
-            float glint = pow(saturate(dot(r, float3(mainLight.direction))), max(_SunSpecPower, 1.0))
-                        * max(_SunSpec, 0.0) * saturate(dot(n, float3(mainLight.direction)))
+            // _LowSunGlitter (LightPreset, global): a low sun / the moon lays a broad glitter path on the sea (the n·l term ~0 there)
+            float glint = pow(saturate(dot(r, float3(mainLight.direction))), lerp(max(_SunSpecPower, 1.0), 160.0, _LowSunGlitter))
+                        * max(_SunSpec, 0.0) * lerp(1.0, 3.0, _LowSunGlitter) * lerp(saturate(dot(n, float3(mainLight.direction))), 1.0, _LowSunGlitter)
                         * mainLight.distanceAttenuation * float(mainLight.shadowAttenuation);
             float3 color = body * bodyLighting * (1.0 - fresnel)
                          + float3(environment) * fresnel * _ReflectionStrength * float(ao.indirectAmbientOcclusion)
