@@ -6,7 +6,7 @@
 //            surface: MedianKerbs' raycasts on the road colliders after GlbRibs), posts every 2 m, the line = the median kerb's own
 //            edge (MedianKerbs.Runs, smoothed) offset inwards. Ends: 1 m back from the median nose, the last 4 m a buried terminal
 //            (the beam ramps down into the ground and bends in toward the median centre). A pillar / pier in the way splits the rail
-//            (terminals both sides). Colliders: one box per ≤ 6 m per beam (Rail physics material).
+//            (terminals both sides). Colliders: one box per ≤ 6 m per beam, 1.4 m tall like the section rails (Rail physics material).
 //            Old cause of the "broken" rail (Kambelovac → Lukšić, 28. 11.): the beam line was the 0.5 m median raster (MedianLine)
 //            and its height a raycast that landed now on the kerb top, now on the soil, now on the asphalt — the beam zig-zagged
 //            up / down / sideways every metre. The GLB tiles' single median rail (d22 … d15 `guardrail` inside the median and its
@@ -336,14 +336,15 @@ namespace Magistrala.EditorTools
                     Box(A[i] - o * .17f + Vector3.up * ((y0 + y1) / 2), f, new Vector3(.1f, y1 - y0, .1f)); posts++;
                     Box(A[i] - o * .07f + Vector3.up * (top - BEAM / 2), f, new Vector3(.12f, .16f, .08f));
                 }
-                // colliders: a box per ≤ 6 m, from the road up to 0.95 m, on the beam line (not over the last metre of the terminal)
+                // colliders: a box per ≤ 6 m, from the road up to 1.4 m, on the beam line (not over the last metre of the terminal)
                 int i0 = Array.FindIndex(s, q => q >= 1f), i1 = Array.FindLastIndex(s, q => q <= L - 1f);
                 for (int i = Math.Max(0, i0); i < i1;)
                 {
                     int j = i + 1; while (j < i1 && s[j] - s[i] < 6) j++;
                     var a = A[i]; var b = A[j]; var f = b - a; f.y = 0; float Lb = f.magnitude; if (Lb < .3f) { i = j; continue; }
                     var go = new GameObject("o"); go.isStatic = true; go.transform.SetParent(colRoot.transform, false);
-                    float yb = Mathf.Min(a.y, b.y) - .05f, yt = Mathf.Max(a.y + Tp[i], b.y + Tp[j]) + .2f;
+                    // (1.4 m over the road as the section rails: a WheelCollider's ray must not find the box top and ride up on it)
+                    float yb = Mathf.Min(a.y, b.y) - .05f, yt = Mathf.Max(a.y, b.y) + 1.4f;
                     var mid = (a + b) / 2 + (O[i] + O[j]).normalized * .04f; mid.y = (yb + yt) / 2;
                     go.transform.SetPositionAndRotation(mid, Quaternion.LookRotation(f / Lb, Vector3.up));
                     var bc = go.AddComponent<BoxCollider>(); bc.size = new Vector3(.22f, yt - yb, Lb + .05f); bc.sharedMaterial = railPhys; boxes++;
@@ -412,9 +413,9 @@ namespace Magistrala.EditorTools
                     int j = i + 1; while (j < N - 1 && s[j] - s[i] < 6) j++;
                     var a = B[i]; var b = B[j]; var f = b - a; f.y = 0; float Lb = f.magnitude; if (Lb < .3f) { i = j; continue; }
                     var go = new GameObject("o"); go.isStatic = true; go.transform.SetParent(colRoot.transform, false);
-                    var mid = (a + b) / 2; mid.y = Mathf.Min(a.y, b.y) + H / 2;
+                    var mid = (a + b) / 2; mid.y = Mathf.Min(a.y, b.y) + .7f;
                     go.transform.SetPositionAndRotation(mid, Quaternion.LookRotation(f / Lb, Vector3.up));
-                    var bc = go.AddComponent<BoxCollider>(); bc.size = new Vector3(.12f, H + Mathf.Abs(a.y - b.y), Lb + .05f); bc.sharedMaterial = railPhys; boxes++;
+                    var bc = go.AddComponent<BoxCollider>(); bc.size = new Vector3(.12f, 1.4f + Mathf.Abs(a.y - b.y), Lb + .05f); bc.sharedMaterial = railPhys; boxes++;
                     i = j;
                 }
                 if (v.Count > 30000) Flush();
