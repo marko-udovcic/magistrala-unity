@@ -1,8 +1,8 @@
-// In-game HUD: one tall left column (owner's 119/120 references, 2026-11-28).
-// Cash / seven-day payouts, cargo damage, customer reputation / deliveries, job deadline / clock,
-// speed / road limit, GpsMap picture, estimated arrival / duration / road distance, lamps / diesel.
+// In-game HUD: one compact left panel (owner's mockup 2026-11-28, "HUD 3D"; before: the tall 119/120 column).
+// Cash | cargo damage; the GpsMap picture (heading-up, buildings as pseudo-3D blocks, double yellow route) with the road's
+// speed-limit sign; estimated arrival / duration / road distance; speed, dipped beams, diesel, indicator blinks.
 // The job card and help keys stay at the right; the phone keeps the bottom right. Opening the phone
-// hides that stack but keeps the column. WorldMap and -nohud hide everything. Repaint only,
+// hides that stack but keeps the panel. WorldMap and -nohud hide everything. Repaint only,
 // useGUILayout off; CachedText and value-keyed caches rebuild strings only when inputs change.
 using System.Collections.Generic;
 using Magistrala;
@@ -14,11 +14,11 @@ public sealed class TruckHud : MonoBehaviour
 {
     public TruckController target;
     float smoothedFrameTime = 1f / 60f;
-    const float CW = 360, CH = 744, Pad = 14, PW = 485, HintsFor = 15;
+    // the panel in 1080 p pixels: top row, map, arrival row, vehicle row
+    const float CW = 340, CH = 446, Pad = 14, PW = 485, HintsFor = 15, MapY = 64, MapH = 262, ArrY = 326, VehY = 384;
     readonly CachedText tSpeed = new CachedText(), tFuel = new CachedText(), tDmg = new CachedText(),
-        tClock = new CachedText(), tCash = new CachedText(), tWeek = new CachedText(),
-        tRep = new CachedText(), tJobs = new CachedText(), tLimit = new CachedText(), tFps = new CachedText(),
-        tDue = new CachedText(), tEta = new CachedText(), tDuration = new CachedText(), tDist = new CachedText();
+        tClock = new CachedText(), tCash = new CachedText(), tLimit = new CachedText(), tFps = new CachedText(),
+        tEta = new CachedText(), tDuration = new CachedText(), tDist = new CachedText();
     readonly List<(string text, int kind)> card = new List<(string, int)>();
     float cardT = -1;
     static readonly string[] Days = { "Pon", "Uto", "Sri", "Čet", "Pet", "Sub", "Ned" };
@@ -74,103 +74,88 @@ public sealed class TruckHud : MonoBehaviour
     void Text(float x, float y, float w, float h, string s, float size, Color c, bool bold = false, TextAnchor a = TextAnchor.MiddleLeft)
         => HudStyle.Label(Row(x, y, w, h), s, HudStyle.St(size, bold, c, a));
     void Icon(float x, float y, Texture t, Color c, float size = 23) => HudStyle.Glyph(Row(x, y, size, size), t, c);
-    void Rule(float y) => HudStyle.Fill(Row(Pad, y, CW - 2 * Pad, 1), HudStyle.Line);
-    void Bar(float x, float y, float w, float pct, Color c)
-    {
-        HudStyle.Fill(Row(x, y, w, 4), Off, 2 * HudStyle.K);
-        if (pct > 0) HudStyle.Fill(Row(x, y, w * Mathf.Clamp01(pct / 100), 4), c, 2 * HudStyle.K);
-    }
+    void Rule(float y) => HudStyle.Fill(Row(0, y, CW, 1), Divider);
+    static readonly Color Divider = new Color(1, 1, 1, .26f);
+    void VRule(float x, float y, float h) => HudStyle.Fill(Row(x, y, 1, h), Divider);
     static string DayTime(long min) => Days[(int)((min / 1440 % 7 + 7) % 7)] + " " + MagistralaGame.Hm(min);
 
     void DrawColumn(MagistralaGame g, float K)
     {
-        Icon(Pad, 16, HudStyle.Wallet, HudStyle.Muted);
-        Text(44, 10, 135, 34, g ? tCash.Get(Mathf.RoundToInt(g.Cash * 100), k => MagistralaGame.Eur(k / 100f)) : "– €", 18, Color.white, true);
-        Text(181, 10, 165, 34, g ? tWeek.Get(Mathf.RoundToInt(g.SevenDayEarnings * 100), k => "7d: " + MagistralaGame.Eur(k / 100f)) : "7d: – €", 14, HudStyle.Muted, false, TextAnchor.MiddleRight);
-        Rule(47);
+        // ---- cash | cargo damage
+        Icon(22, 21, HudStyle.Wallet, HudStyle.Muted, 22);
+        Text(54, 12, 160, 40, g ? tCash.Get(Mathf.RoundToInt(g.Cash * 100), k => MagistralaGame.Eur(k / 100f)) : "– €", 24, Color.white, true);
+        VRule(220, 15, 34);
         float damage = g ? g.CargoDamagePct : 0;
-        Color dc = damage >= 35 ? HudStyle.Bad : damage >= 10 ? HudStyle.Accent : Color.white;
-        Icon(Pad, 59, HudStyle.Truck, dc);
-        Text(44, 52, 66, 31, tDmg.Get(Mathf.RoundToInt(damage), k => k + "%"), 18, dc);
-        Bar(112, 67, 234, damage, dc);
-        Rule(92);
-        float rep = g ? g.ReputationPct : 0;
-        Icon(Pad, 106, HudStyle.Thumb, HudStyle.Good);
-        Text(44, 99, 66, 31, g ? tRep.Get(Mathf.RoundToInt(rep), k => k + "%") : "–", 18, Color.white);
-        Bar(112, 114, 153, rep, HudStyle.Good);
-        Icon(278, 105, HudStyle.Person, HudStyle.Muted);
-        Text(303, 99, 43, 31, g ? tJobs.Get(g.Delivered, k => k.ToString()) : "–", 16, Color.white, false, TextAnchor.MiddleRight);
-        Rule(138);
+        Color dc = damage >= 35 ? HudStyle.Bad : damage >= 10 ? HudStyle.Accent : damage >= 1 ? Color.white : HudStyle.Muted;
+        Icon(240, 20, HudStyle.Truck, dc, 24);
+        Text(268, 12, 58, 40, tDmg.Get(Mathf.RoundToInt(damage), k => k + "%"), 24, dc, true, TextAnchor.MiddleRight);
 
-        var job = g ? g.Current : null;
-        string dest = g && g.World != null ? g.DestName : null;
-        string due = job != null ? tDue.Get(Mathf.FloorToInt(job.startMin + job.deadlineMin), k => DayTime(k)) : "";
-        var ds = HudStyle.St(17, true, Color.white);
-        float dw = HudStyle.Width(HudStyle.St(14, false, HudStyle.Muted), due) / K;
-        HudStyle.Label(Row(Pad, 149, CW - 2 * Pad - (job != null ? dw + 12 : 0), 28),
-            FitText(ds, dest ?? "Bez odredišta", (CW - 2 * Pad - (job != null ? dw + 12 : 0)) * K), ds);
-        Text(CW - Pad - dw, 149, dw, 28, due, 14, HudStyle.Muted);
-        bool late = job != null && g.ClockMin > job.startMin + job.deadlineMin;
-        Text(Pad, 178, 140, 24, job == null ? "Slobodna vožnja" : late ? "kasniš" : "na vrijeme", 14, job == null ? HudStyle.Muted : late ? HudStyle.Accent : HudStyle.Good);
-        Text(164, 178, 182, 24, g ? tClock.Get(Mathf.FloorToInt(g.ClockMin), k => DayTime(k)) : "–", 17, Color.white, false, TextAnchor.MiddleRight);
-        Rule(216);
-
-        float kmh = target ? target.SpeedKmh : 0;
-        int limit = LocationLabel.SpeedLimit;
-        bool over = limit > 0 && kmh > limit + 3;
-        Text(Pad, 224, 150, 62, tSpeed.Get(Mathf.RoundToInt(kmh), k => k.ToString()), 48, over ? HudStyle.Accent : Color.white, true);
-        Text(151, 239, 70, 30, "km/h", 18, HudStyle.Muted);
-        string gear = !target ? null : target.parkLock || target.HandbrakeOn ? "RUČNA" : target.Gear < 0 ? "R" : null;
-        if (gear != null) Text(152, 267, 80, 18, gear, 11, HudStyle.Accent, true);
-        if (limit > 0)
-        {
-            var sign = Row(286, 231, 56, 56);
-            HudStyle.Fill(sign, Color.white, 28 * K);
-            HudStyle.Ring(sign, new Color(.84f, .1f, .1f), 5 * K, 28 * K);
-            HudStyle.Label(sign, tLimit.Get(limit, k => k.ToString()), HudStyle.St(limit >= 100 ? 20 : 24, true, HudStyle.Ink, TextAnchor.MiddleCenter));
-        }
-        var mr = Row(10, 302, 340, 354);
+        // ---- the map, the speed-limit sign on it, the handbrake / reverse tag
+        var mr = Row(0, MapY, CW, MapH);
         if (g && g.World != null)
         {
             if (mapGame != g) { mapGame = g; gps = g.GetComponent<GpsMap>(); }
             HudStyle.MapRect = mr;
         }
         var pic = g && g.World != null && gps ? gps.Picture(Mathf.RoundToInt(mr.width), Mathf.RoundToInt(mr.height)) : null;
-        if (pic) GUI.DrawTexture(mr, pic, ScaleMode.StretchToFill, false, 0, Color.white, 0, 8 * K);
-        else HudStyle.Fill(mr, new Color(.17f, .175f, .19f, 1), 8 * K);
+        if (pic) GUI.DrawTexture(mr, pic, ScaleMode.StretchToFill, false);
+        else HudStyle.Fill(mr, new Color(.17f, .175f, .19f, 1));
+        int limit = LocationLabel.SpeedLimit;
+        if (limit > 0)
+        {
+            var sign = Row(14, MapY + 14, 48, 48);
+            HudStyle.Fill(sign, Color.white, 24 * K);
+            HudStyle.Ring(sign, new Color(.84f, .1f, .1f), 5 * K, 24 * K);
+            HudStyle.Label(sign, tLimit.Get(limit, k => k.ToString()), HudStyle.St(limit >= 100 ? 17 : 20, true, HudStyle.Ink, TextAnchor.MiddleCenter));
+        }
+        string gear = !target ? null : target.parkLock || target.HandbrakeOn ? "RUČNA" : target.Gear < 0 ? "R" : null;
+        if (gear != null)
+        {
+            var gs = HudStyle.St(13, true, HudStyle.Ink, TextAnchor.MiddleCenter);
+            float gw = HudStyle.Width(gs, gear) / K + 16;
+            var gr = Row(CW - 14 - gw, MapY + 14, gw, 24);
+            HudStyle.Fill(gr, HudStyle.Accent, 6 * K);
+            HudStyle.Label(gr, gear, gs);
+        }
+
+        // ---- arrival | duration | distance
         DrawArrival(g);
-        Rule(695);
-        var signals = target ? target.Signals : null;
-        Icon(14, 709, HudStyle.ArrowLeft, signals && signals.LeftLit ? HudStyle.Good : Off, 25);
-        Icon(52, 709, HudStyle.Headlight, lights && lights.IsOn ? HudStyle.Good : Off, 25);
+        Rule(VehY);
+
+        // ---- speed, dipped beams, diesel, indicators
+        float kmh = target ? target.SpeedKmh : 0;
+        bool over = limit > 0 && kmh > limit + 3;
+        Text(20, VehY + 8, 100, 46, tSpeed.Get(Mathf.RoundToInt(kmh), k => k + " km/h"), 22, over ? HudStyle.Accent : Color.white, true);
+        Icon(120, VehY + 20, HudStyle.Headlight, lights && lights.IsOn ? HudStyle.Good : Off, 22);
         float fuel = g ? Mathf.Clamp(g.FuelPct, 0, 100) : -1;
         Color fc = fuel < 0 ? Off : fuel < 12 ? HudStyle.Bad : fuel < 20 ? HudStyle.Accent : Color.white;
-        Icon(91, 709, HudStyle.Pump, fc, 25);
-        int segments = fuel > 0 ? Mathf.CeilToInt(fuel * .12f) : 0;
-        for (int i = 0; i < 12; i++) HudStyle.Fill(Row(122 + i * 11, 714, 8, 16), i < segments ? fc : Off, K);
-        Text(258, 706, 54, 30, fuel < 0 ? "–" : tFuel.Get(Mathf.CeilToInt(fuel), k => k + "%"), 13, fc, false, TextAnchor.MiddleRight);
-        Icon(321, 709, HudStyle.ArrowRight, signals && signals.RightLit ? HudStyle.Good : Off, 25);
+        Icon(156, VehY + 19, HudStyle.Pump, fc, 24);
+        Text(186, VehY + 8, 70, 46, fuel < 0 ? "–" : tFuel.Get(Mathf.CeilToInt(fuel), k => k + "%"), 22, fc, true);
+        var signals = target ? target.Signals : null;
+        Icon(266, VehY + 19, HudStyle.ArrowLeft, signals && signals.LeftLit ? HudStyle.Good : Off, 24);
+        Icon(300, VehY + 19, HudStyle.ArrowRight, signals && signals.RightLit ? HudStyle.Good : Off, 24);
     }
 
     void DrawArrival(MagistralaGame g)
     {
-        if (!g || g.Target == null) { Text(Pad, 660, 332, 30, "Bez rute", 13, HudStyle.Muted); return; }
+        const float y = ArrY + 6, h = 46;
+        bool route = g && g.Target != null;
+        Icon(9, ArrY + 20, HudStyle.Flag, route ? Color.white : Off, 18);
+        if (!route)
+        {
+            // no GPS target: the game clock instead of the arrival estimate
+            Text(30, y, 140, h, "Bez rute", 17, HudStyle.Muted, true);
+            Text(176, y, 150, h, g ? tClock.Get(Mathf.FloorToInt(g.ClockMin), k => DayTime(k)) : "–", 17, HudStyle.Muted, true, TextAnchor.MiddleRight);
+            return;
+        }
         // Stable planning estimate at 40 km/h, converted with the same clock rate as the simulation.
         // It remains useful while stopped; this is arrival at the GPS target, not the whole multi-stop tour.
         int minutes = Mathf.CeilToInt(Mathf.Max(0, g.RouteMetres) / (40f / 3.6f) * MagistralaGame.ClockRate);
-        Text(Pad, 660, 111, 30, tEta.Get(Mathf.FloorToInt(g.ClockMin) + minutes, k => "≈ " + DayTime(k)), 13, Color.white);
-        Text(125, 660, 111, 30, tDuration.Get(minutes, k => k >= 60 ? $"{k / 60} č {k % 60} min" : k + " min"), 13, HudStyle.Muted, false, TextAnchor.MiddleCenter);
-        Text(236, 660, 110, 30, tDist.Get(Mathf.RoundToInt(g.RouteMetres / 10), k => HudStyle.Km(k * 10)), 13, Color.white, false, TextAnchor.MiddleRight);
-    }
-
-    string fitIn, fitOut; GUIStyle fitSt; float fitW;
-    string FitText(GUIStyle st, string s, float w)
-    {
-        if (s == fitIn && st == fitSt && Mathf.Abs(w - fitW) < .5f) return fitOut;
-        fitIn = s; fitSt = st; fitW = w; fitOut = s;
-        if (HudStyle.Width(st, s) > w)
-            for (int n = s.Length - 1; n > 1; n--) { string t = s.Substring(0, n).TrimEnd() + "…"; if (HudStyle.Width(st, t) <= w) { fitOut = t; break; } }
-        return fitOut;
+        Text(27, y, 95, h, tEta.Get(Mathf.FloorToInt(g.ClockMin) + minutes, k => DayTime(k)), 17, Color.white, true);
+        VRule(124, ArrY + 14, 30);
+        Text(124, y, 108, h, tDuration.Get(minutes, k => k >= 60 ? $"{k / 60} h {k % 60} min" : k + " min"), 17, Color.white, true, TextAnchor.MiddleCenter);
+        VRule(232, ArrY + 14, 30);
+        Text(232, y, 108, h, tDist.Get(Mathf.RoundToInt(g.RouteMetres / 10), k => HudStyle.Km(k * 10)), 17, Color.white, true, TextAnchor.MiddleCenter);
     }
 
     /// Right-side job/help stack; driving keys and F1 readout above the left column.

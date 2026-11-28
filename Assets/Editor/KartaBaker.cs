@@ -9,6 +9,9 @@
 //   buildings the town's footprints as one flat mesh (near-white vertex colours, tinted per style by WorldMap): the tiles' footprints with the orthophoto shift
 //             (OrthoRoofs), the houses only the orthophoto shows, minus those on / under a model building (as BuildingsFromTiles),
 //             plus the package's roadside buildings and pump canopies (model-buildings.json)
+//   minimap   the same footprints with their eave heights (BuildingFloors, as the game's houses; model-buildings.json h) for the
+//             HUD minimap's pseudo-3D blocks: MiniZgrade (Assets/Generated/Map/Resources/MiniZgrade.asset), also alone by
+//             Magistrala/Karta: zgrade za minimapu
 //   places    each place of GameWorld.placeNames with ≥ 40 buildings: its name at the mean of its buildings' centres
 // Output: Assets/Generated/Map/Resources/Karta.asset (+ Assets/Generated/Map/karta-podloga.png, karta-podloga-tamna.png, KartaZgrade.asset); not in git
 // (Assets/Generated is ignored) — the map is baked here, or before a player build when missing (GameDataBuilder's preprocess).
@@ -58,6 +61,64 @@ namespace Magistrala.EditorTools
         }
 
         public static bool Missing => !File.Exists(AssetPath);
+        public const string MiniPath = ResDir + "/" + MiniZgrade.ResourcePath + ".asset";
+        public static bool MiniMissing => !File.Exists(MiniPath);
+
+        [MenuItem("Magistrala/Karta: zgrade za minimapu")]
+        public static void BakeMiniMenu()
+        {
+            var t0 = DateTime.Now; Directory.CreateDirectory(ResDir);
+            var foot = Footprints(out _);
+            BuildMesh(foot, out _); // (orients the footprints counter-clockwise)
+            BakeMini(foot);
+            Debug.Log($"[karta] {MiniPath}: {(DateTime.Now - t0).TotalSeconds:0.0} s");
+        }
+
+        /// the minimap's buildings (MiniZgrade): footprints (counter-clockwise), roof triangles, heights, a 128 m grid
+        static void BakeMini(List<Foot> foot)
+        {
+            var pts = new List<Vector2>(); var start = new List<int>(); var tris = new List<int>(); var triStart = new List<int>();
+            var hs = new List<float>(); var cs = new List<Vector2>(); var tri = new List<int>();
+            float x0 = float.MaxValue, z0 = float.MaxValue, x1 = float.MinValue, z1 = float.MinValue;
+            foreach (var f in foot)
+            {
+                var P = f.P;
+                double area = 0; for (int i = 0; i < P.Count; i++) { var p = P[i]; var q = P[(i + 1) % P.Count]; area += p.x * q.y - q.x * p.y; }
+                if (Math.Abs(area) < 1) continue;
+                if (area < 0) P.Reverse();
+                tri.Clear(); Ear(P, tri);
+                int b0 = pts.Count;
+                start.Add(b0); triStart.Add(tris.Count);
+                foreach (var p in P) { pts.Add(p); x0 = Mathf.Min(x0, p.x); z0 = Mathf.Min(z0, p.y); x1 = Mathf.Max(x1, p.x); z1 = Mathf.Max(z1, p.y); }
+                foreach (var t in tri) tris.Add(b0 + t);
+                hs.Add(Mathf.Clamp(f.h, 2.5f, 60f)); cs.Add(new Vector2(f.cx, f.cz));
+            }
+            start.Add(pts.Count); triStart.Add(tris.Count);
+            const float CELL = 128;
+            var d = AssetDatabase.LoadAssetAtPath<MiniZgrade>(MiniPath);
+            bool fresh = !d; if (fresh) d = ScriptableObject.CreateInstance<MiniZgrade>();
+            d.origin = new Vector2(Mathf.Floor(x0) - 1, Mathf.Floor(z0) - 1); d.cell = CELL;
+            d.gw = Mathf.CeilToInt((x1 + 1 - d.origin.x) / CELL) + 1; d.gh = Mathf.CeilToInt((z1 + 1 - d.origin.y) / CELL) + 1;
+            var lists = new List<int>[d.gw * d.gh];
+            for (int b = 0; b < hs.Count; b++)
+            {
+                // every cell the footprint's box touches
+                float bx0 = float.MaxValue, bz0 = float.MaxValue, bx1 = float.MinValue, bz1 = float.MinValue;
+                for (int k = start[b]; k < start[b + 1]; k++) { var p = pts[k]; bx0 = Mathf.Min(bx0, p.x); bz0 = Mathf.Min(bz0, p.y); bx1 = Mathf.Max(bx1, p.x); bz1 = Mathf.Max(bz1, p.y); }
+                int i0 = Mathf.FloorToInt((bx0 - d.origin.x) / CELL), i1 = Mathf.FloorToInt((bx1 - d.origin.x) / CELL);
+                int j0 = Mathf.FloorToInt((bz0 - d.origin.y) / CELL), j1 = Mathf.FloorToInt((bz1 - d.origin.y) / CELL);
+                for (int j = j0; j <= j1; j++) for (int i = i0; i <= i1; i++) (lists[j * d.gw + i] ??= new List<int>()).Add(b);
+            }
+            var cellStart = new List<int>(); var items = new List<int>();
+            foreach (var l in lists) { cellStart.Add(items.Count); if (l != null) items.AddRange(l); }
+            cellStart.Add(items.Count);
+            d.pts = pts.ToArray(); d.start = start.ToArray(); d.tris = tris.ToArray(); d.triStart = triStart.ToArray(); d.h = hs.ToArray(); d.c = cs.ToArray();
+            d.cellStart = cellStart.ToArray(); d.cellItems = items.ToArray();
+            d.source = $"{hs.Count} buildings, {pts.Count} points, {tris.Count / 3} triangles, grid {d.gw}×{d.gh} of {CELL} m, {DateTime.Now:yyyy-MM-dd HH:mm}";
+            if (fresh) AssetDatabase.CreateAsset(d, MiniPath); else EditorUtility.SetDirty(d);
+            AssetDatabase.SaveAssets();
+            Debug.Log("[karta] minimap buildings: " + d.source);
+        }
 
         public static void Bake(GameWorld world)
         {
@@ -70,6 +131,7 @@ namespace Magistrala.EditorTools
             // ---- the buildings first (their centres also place the names)
             var foot = Footprints(out int nModelSkip);
             var mesh = BuildMesh(foot, out int nTris);
+            BakeMini(foot);
 
             // ---- the 4 m grids: height, land colours per style (before hillshade), shade
             int GW = Mathf.CeilToInt(size.x / HC) + 1, GH = Mathf.CeilToInt(size.y / HC) + 1;
@@ -256,14 +318,14 @@ namespace Magistrala.EditorTools
         }
 
         // ------------------------------------------------------------------ footprints
-        sealed class Foot { public List<Vector2> P; public float cx, cz; public Color col; }
+        sealed class Foot { public List<Vector2> P; public float cx, cz, h; public Color col; }
 
         static List<Foot> Footprints(out int nModelSkip)
         {
             var models = WorldData.Models();
             var outL = new List<Foot>(); nModelSkip = 0;
             var rects = new List<double[]>();
-            var pk = new List<(double x, double z, double a, double w, double l, bool canopy)>();
+            var pk = new List<(double x, double z, double a, double w, double l, bool canopy, double h)>();
             var mbPath = W.REGION + "model-buildings.json";
             if (File.Exists(mbPath))
                 foreach (var o in MiniJson.L(MiniJson.O(MiniJson.Parse(File.ReadAllText(mbPath)))["objects"]))
@@ -272,9 +334,10 @@ namespace Magistrala.EditorTools
                     var r = new[] { MiniJson.D(d["x"]), MiniJson.D(d["z"]), MiniJson.D(MiniJson.G(d, "a") ?? 0.0), MiniJson.D(d["w"]), MiniJson.D(d["l"]) };
                     rects.Add(r);
                     string k = MiniJson.G(d, "k") as string ?? "bld";
-                    if (k != "sign") pk.Add((r[0], r[1], r[2], r[3], r[4], k == "canopy"));
+                    if (k != "sign") pk.Add((r[0], r[1], r[2], r[3], r[4], k == "canopy", MiniJson.D(MiniJson.G(d, "h") ?? (k == "canopy" ? 5.0 : 7.0))));
                 }
-            var feed = new List<List<BuildingsFromTiles.Vector2d>>();
+            var feed = new List<(List<BuildingsFromTiles.Vector2d> P, double h)>();
+            BuildingFloors.Begin(); // the eave heights as the game's houses (owner's corrections > OSM > orthophoto shadows > tile h)
             for (int tz = WorldBuilder.TZ0; tz <= WorldBuilder.TZ1; tz++)
                 for (int tx = WorldBuilder.TX0; tx <= WorldBuilder.TX1; tx++)
                 {
@@ -291,17 +354,17 @@ namespace Magistrala.EditorTools
                         double ox = 0, oz = 0; foreach (var p in P) { ox += p.x; oz += p.z; } ox /= P.Count; oz /= P.Count;
                         var rec = OrthoRoofs.Get(tx, tz, bi, ox, oz);
                         if (rec != null && (rec.shx != 0 || rec.shz != 0)) for (int i = 0; i < P.Count; i++) P[i] = new BuildingsFromTiles.Vector2d(P[i].x + rec.shx, P[i].z + rec.shz);
-                        feed.Add(P);
+                        feed.Add((P, BuildingFloors.Height($"{tx}_{tz}:{bi}", bo, MiniJson.D(MiniJson.G(bo, "h") ?? 7.0), out _, out _)));
                     }
                 }
-            foreach (var m in OrthoRoofs.Missing()) feed.Add(m.P);
-            foreach (var P in feed)
+            foreach (var m in OrthoRoofs.Missing()) feed.Add((m.P, m.h));
+            foreach (var (P, fh) in feed)
             {
                 double cx = 0, cz = 0; foreach (var p in P) { cx += p.x; cz += p.z; } cx /= P.Count; cz /= P.Count;
                 if (WorldData.FootDist(models, cx, cz) < 3 || BuildingsFromTiles.Covered(rects, P, cx, cz)) { nModelSkip++; continue; }
                 bool onFoot = false; foreach (var p in P) if (WorldData.FootDist(models, p.x, p.z) < 1.5) { onFoot = true; break; }
                 if (onFoot) { nModelSkip++; continue; }
-                var f = new Foot { P = new List<Vector2>(P.Count) };
+                var f = new Foot { P = new List<Vector2>(P.Count), h = (float)fh };
                 foreach (var p in P) { var u = W.U(p.x, 0, p.z); f.P.Add(new Vector2(u.x, u.z)); }
                 var uc = W.U(cx, 0, cz); f.cx = uc.x; f.cz = uc.z;
                 float v = (float)(Math.Abs(Math.Sin(cx * 12.9898 + cz * 78.233) * 43758.5453) % 1);
@@ -311,7 +374,7 @@ namespace Magistrala.EditorTools
             foreach (var r in pk)
             {
                 double tx = Math.Cos(r.a), tz = Math.Sin(r.a), nx = -tz, nz = tx;
-                var f = new Foot { P = new List<Vector2>(4) };
+                var f = new Foot { P = new List<Vector2>(4), h = (float)r.h };
                 foreach (var (sw, sl) in new[] { (-1, -1), (1, -1), (1, 1), (-1, 1) })
                 {
                     double gx = r.x + nx * sw * r.w / 2 + tx * sl * r.l / 2, gz = r.z + nz * sw * r.w / 2 + tz * sl * r.l / 2;
