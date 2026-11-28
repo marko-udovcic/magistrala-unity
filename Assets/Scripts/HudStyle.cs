@@ -107,7 +107,14 @@ namespace Magistrala
         }
 
         // ------------------------------------------------------------------ glyphs (white, alpha = shape; v up)
-        static Texture2D pump, truck, wallet, thumb, person, arrowLeft, arrowRight, headlight;
+        static Texture2D pump, truck, wallet, thumb, person, arrowLeft, arrowRight, headlight, flag;
+        /// finish flag, outline style (HUD arrival row)
+        public static Texture2D Flag => flag ? flag : flag = Make(64, (u, v) =>
+        {
+            float pole = RRect(u, v, .27f, .5f, .035f, .4f, .015f);
+            float cloth = Mathf.Clamp01(RRect(u, v, .53f, .72f, .23f, .16f, .02f) - RRect(u, v, .53f, .72f, .16f, .095f, .01f));
+            return Mathf.Max(pole, cloth * S(.3f - u));
+        });
         public static Texture2D Wallet => wallet ? wallet : wallet = Make(64, (u, v) =>
         {
             float body = Mathf.Clamp01(RRect(u, v, .48f, .48f, .38f, .28f, .06f) - RRect(u, v, .48f, .48f, .32f, .22f, .03f));

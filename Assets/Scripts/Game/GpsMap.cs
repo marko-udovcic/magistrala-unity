@@ -2,6 +2,11 @@
 // drawn inside the HUD panel (TruckHud, owner's mockup hud-mockup-11-20): a rounded rectangle, heading-up, the truck as a white
 // arrow low in the middle, the graph's roads in grey (main roads wider), the sea in dark blue (GameWorld.seaBits, baked by
 // GameDataBuilder.BakeSea), the route in yellow, the target as an orange dot (on the edge when it is further away).
+// Owner's mockup 2026-11-28 (HUD 3D): the real buildings around the truck as light-grey blocks with a darker extruded side
+// towards the bottom-right (oblique pseudo-3D, the roof shifted up-left by the eave height, capped so tall ones do not cover
+// the road), the route as a bold double yellow line. The buildings come from MiniZgrade (KartaBaker, the full map's footprints
+// with heights); those near the truck are cached with the roads, each frame the visible ones are sorted back to front and drawn
+// in the roads' GL batch (base, the sides facing the viewer, the roof, its outline).
 // Drawn with GL into a small RenderTexture (MSAA 4×) in LateUpdate: two SetPass calls (sea texture, then every road / route
 // quad in one GL batch), the panel then shows the texture as one rounded quad. The polylines are still simplified first
 // (Douglas-Peucker, SIMPLIFY m) and cached around the truck: the graph's points are 3–4 m apart, ~2200 segments within the
@@ -14,7 +19,9 @@ namespace Magistrala.Game
     public class GpsMap : MonoBehaviour
     {
         /// map scale in 1080 p pixels per metre: standing / at 70 km/h
-        public float pxPerMetreSlow = 0.95f, pxPerMetreFast = 0.62f;
+        public float pxPerMetreSlow = 1.8f, pxPerMetreFast = 1.0f;
+        /// the roofs' shift per metre of height (fraction of the map scale) and the height cap (m)
+        public float heightScale = 0.8f, heightCap = 14f;
         /// the truck's place in the map, fraction of its height from the top
         public float truckAt = 0.68f;
         MagistralaGame g;
@@ -24,6 +31,11 @@ namespace Magistrala.Game
         readonly List<Vector2> line = new List<Vector2>(), routeLine = new List<Vector2>();
         List<Vector3> routeOf; int routeN = -1;
         RenderTexture rt; Material mat; Texture2D sea;
+        MiniZgrade bld; bool bldTried;
+        // cached buildings near the truck (indices into bld) with their radius; per frame the visible ones and their sort keys
+        readonly List<int> near = new List<int>(); readonly List<float> nearR = new List<float>();
+        int[] stamp; int stampGen;
+        int[] vis = new int[256]; float[] visKey = new float[256]; Vector2[] sp = new Vector2[64];
         int wantW, wantH; float zoom = -1;
         public int Segments => roads.Count;
 
@@ -32,7 +44,7 @@ namespace Magistrala.Game
         static Color L(Color c) { if (QualitySettings.activeColorSpace != ColorSpace.Linear) return c; var l = c.linear.linear; l.a = c.a; return l; }
         // (set in Start, not as static initialisers: those run in the component's constructor, where development players throw
         // on QualitySettings — the type initialiser failed and every frame logged an exception)
-        static Color Land, SeaC, Minor, Major, Route, Ink, Accent;
+        static Color Land, SeaC, Minor, Major, Route, RouteGap, Ink, Accent, Roof, RoofEdge, SideDark, SideLight;
         static readonly Color Shade = new Color(0, 0, 0, 0.55f);
 
         void Start()
@@ -40,7 +52,9 @@ namespace Magistrala.Game
             g = GetComponent<MagistralaGame>();
             Land = L(new Color(0.36f, 0.355f, 0.345f, 1)); SeaC = L(new Color(0.3f, 0.4f, 0.45f, 1));
             Minor = L(new Color(0.58f, 0.575f, 0.57f, 1)); Major = L(new Color(0.75f, 0.745f, 0.74f, 1));
-            Route = L(new Color(1f, 0.77f, 0.1f, 1)); Ink = L(HudStyle.Ink); Accent = L(HudStyle.Accent);
+            Route = L(new Color(0.96f, 0.76f, 0.05f, 1)); RouteGap = L(new Color(0.3f, 0.3f, 0.3f, 1)); Ink = L(HudStyle.Ink); Accent = L(HudStyle.Accent);
+            Roof = L(new Color(0.7f, 0.7f, 0.7f, 1)); RoofEdge = L(new Color(0.86f, 0.86f, 0.86f, 1));
+            SideDark = L(new Color(0.12f, 0.12f, 0.125f, 1)); SideLight = L(new Color(0.2f, 0.2f, 0.205f, 1));
         }
 
         /// the panel asks for a map of w × h screen pixels; returns last frame's picture (null before the first)
@@ -72,6 +86,32 @@ namespace Magistrala.Game
             }
             // the main roads last: drawn over the side streets
             roads.Sort((x, y) => x.major.CompareTo(y.major));
+            CacheBuildings(at);
+        }
+
+        void CacheBuildings(Vector3 at)
+        {
+            near.Clear(); nearR.Clear();
+            if (!bldTried) { bldTried = true; bld = Resources.Load<MiniZgrade>(MiniZgrade.ResourcePath); if (!bld) Debug.LogWarning("[gps] no Resources/MiniZgrade — run Magistrala/Karta: zgrade za minimapu"); }
+            if (!bld || bld.Count == 0) return;
+            if (stamp == null || stamp.Length != bld.Count) stamp = new int[bld.Count];
+            stampGen++;
+            int i0 = Mathf.Max(0, Mathf.FloorToInt((at.x - CACHE_R - bld.origin.x) / bld.cell)), i1 = Mathf.Min(bld.gw - 1, Mathf.FloorToInt((at.x + CACHE_R - bld.origin.x) / bld.cell));
+            int j0 = Mathf.Max(0, Mathf.FloorToInt((at.z - CACHE_R - bld.origin.y) / bld.cell)), j1 = Mathf.Min(bld.gh - 1, Mathf.FloorToInt((at.z + CACHE_R - bld.origin.y) / bld.cell));
+            float r2 = CACHE_R * CACHE_R;
+            for (int j = j0; j <= j1; j++)
+                for (int i = i0; i <= i1; i++)
+                {
+                    int cI = j * bld.gw + i;
+                    for (int k = bld.cellStart[cI]; k < bld.cellStart[cI + 1]; k++)
+                    {
+                        int b = bld.cellItems[k]; if (stamp[b] == stampGen) continue; stamp[b] = stampGen;
+                        Vector2 c = bld.c[b]; float dx = c.x - at.x, dz = c.y - at.z;
+                        if (dx * dx + dz * dz > r2) continue;
+                        float r = 0; for (int q = bld.start[b]; q < bld.start[b + 1]; q++) r = Mathf.Max(r, (bld.pts[q] - c).sqrMagnitude);
+                        near.Add(b); nearR.Add(Mathf.Sqrt(r));
+                    }
+                }
         }
         static float Flat2(Vector3 p, Vector3 q) { float dx = p.x - q.x, dz = p.z - q.z; return dx * dx + dz * dz; }
 
@@ -133,7 +173,7 @@ namespace Magistrala.Game
                 routeOf = route; routeN = route?.Count ?? -1; routeLine.Clear();
                 if (route != null) { foreach (var q in route) routeLine.Add(new Vector2(q.x, q.z)); Simplify(routeLine); }
             }
-            float k = wantH / 213f; // the panel's map is 213 px high at 1080 p: pixel sizes below are 1080 p pixels
+            float k = wantH / 262f; // the panel's map is 262 px high at 1080 p: pixel sizes below are 1080 p pixels
             float kmh = g.Truck.SpeedKmh, target = Mathf.Lerp(pxPerMetreSlow, pxPerMetreFast, Mathf.InverseLerp(20, 70, kmh));
             zoom = zoom < 0 ? target : Mathf.Lerp(zoom, target, 1 - Mathf.Exp(-Time.unscaledDeltaTime * 0.8f));
             float sc = zoom * k;
@@ -165,17 +205,29 @@ namespace Magistrala.Game
             {
                 Vector2 p = S(a), q = S(b);
                 if (Mathf.Max(p.x, q.x) < view.xMin || Mathf.Min(p.x, q.x) > view.xMax || Mathf.Max(p.y, q.y) < view.yMin || Mathf.Min(p.y, q.y) > view.yMax) continue;
-                Seg(p, q, (major ? 3.4f : 1.8f) * k, major ? Major : Minor);
-            }
-            for (int i = 0; i + 1 < routeLine.Count; i++)
-            {
-                Vector2 p = S(routeLine[i]), q = S(routeLine[i + 1]);
-                if (Mathf.Max(p.x, q.x) < view.xMin || Mathf.Min(p.x, q.x) > view.xMax || Mathf.Max(p.y, q.y) < view.yMin || Mathf.Min(p.y, q.y) > view.yMax) continue;
-                Seg(p, q, 5f * k, Route);
+                Seg(p, q, (major ? 5.5f : 3.2f) * k, major ? Major : Minor);
             }
             GL.End();
             GL.Begin(GL.TRIANGLES);
-            for (int i = 1; i + 1 < routeLine.Count; i++) { var p = S(routeLine[i]); if (view.Contains(p)) Disc(p, 2.5f * k, Route, 8); } // round joins
+            DrawBuildings(tp, cs, sn, C, sc, k, view);
+            GL.End();
+            // the route: a bold yellow band with a dark centre stripe (double line), round joins
+            for (int pass = 0; pass < 2; pass++)
+            {
+                float rw = pass == 0 ? 15f * k : 3.6f * k; Color rc = pass == 0 ? Route : RouteGap;
+                GL.Begin(GL.QUADS);
+                for (int i = 0; i + 1 < routeLine.Count; i++)
+                {
+                    Vector2 p = S(routeLine[i]), q = S(routeLine[i + 1]);
+                    if (Mathf.Max(p.x, q.x) < view.xMin || Mathf.Min(p.x, q.x) > view.xMax || Mathf.Max(p.y, q.y) < view.yMin || Mathf.Min(p.y, q.y) > view.yMax) continue;
+                    Seg(p, q, rw, rc, 0);
+                }
+                GL.End();
+                GL.Begin(GL.TRIANGLES);
+                for (int i = 1; i + 1 < routeLine.Count; i++) { var p = S(routeLine[i]); if (view.Contains(p)) Disc(p, rw * 0.5f, rc, 12); }
+                GL.End();
+            }
+            GL.Begin(GL.TRIANGLES);
             if (g.Target is Vector3 t)
             {
                 Vector2 p = S(new Vector2(t.x, t.z)), d = p - C;
@@ -184,20 +236,82 @@ namespace Magistrala.Game
                 if (d.x > 1e-3f) f1 = Mathf.Min(f1, (wantW - m - C.x) / d.x); else if (d.x < -1e-3f) f1 = Mathf.Min(f1, (m - C.x) / d.x);
                 if (d.y > 1e-3f) f1 = Mathf.Min(f1, (wantH - m - C.y) / d.y); else if (d.y < -1e-3f) f1 = Mathf.Min(f1, (m - C.y) / d.y);
                 p = C + d * Mathf.Max(0, f1);
-                Disc(p, 7.5f * k, Ink, 18); Disc(p, 5.5f * k, Accent, 18);
+                Disc(p, 9.5f * k, Ink, 20); Disc(p, 7.5f * k, Accent, 20);
             }
             // the truck: a white arrow (notched) on a dark outline
-            Arrow(C, 13f * k, Shade, 1.3f);
-            Arrow(C, 13f * k, Color.white, 1f);
+            Arrow(C, 17f * k, Shade, 1.25f);
+            Arrow(C, 17f * k, Color.white, 1f);
             GL.End();
             GL.PopMatrix();
             RenderTexture.active = prev;
         }
 
-        static void Seg(Vector2 a, Vector2 b, float w, Color c)
+        /// the visible cached buildings, back to front (the viewer sits bottom-right): per building its footprint and the sides
+        /// facing the viewer in the side colours, then the roof shifted up-left by its (capped) height, then the roof's outline
+        void DrawBuildings(Vector3 tp, float cs, float sn, Vector2 C, float sc, float k, Rect view)
+        {
+            if (!bld || near.Count == 0) return;
+            // the roof's shift per metre of height in map pixels (up and a little left) and the viewer's direction
+            Vector2 up = new Vector2(-0.42f, -0.91f) * (heightScale * sc), toViewer = new Vector2(0.42f, 0.91f);
+            float maxShift = heightCap * up.magnitude;
+            int n = 0;
+            for (int i = 0; i < near.Count; i++)
+            {
+                int b = near[i]; Vector2 c = bld.c[b];
+                float dx = c.x - tp.x, dz = c.y - tp.z, rx = dx * cs - dz * sn, rz = dx * sn + dz * cs;
+                float x = C.x + rx * sc, y = C.y - rz * sc, r = nearR[i] * sc + maxShift;
+                if (x + r < view.xMin || x - r > view.xMax || y + r < view.yMin || y - r > view.yMax) continue;
+                if (n == vis.Length) { System.Array.Resize(ref vis, n * 2); System.Array.Resize(ref visKey, n * 2); }
+                vis[n] = b; visKey[n] = x * toViewer.x + y * toViewer.y; n++;
+            }
+            System.Array.Sort(visKey, vis, 0, n);
+            float ew = Mathf.Max(1f, 1.1f * k);
+            for (int v = 0; v < n; v++)
+            {
+                int b = vis[v], p0 = bld.start[b], pn = bld.start[b + 1] - p0;
+                if (sp.Length < pn) sp = new Vector2[Mathf.NextPowerOfTwo(pn)];
+                float area = 0;
+                for (int q = 0; q < pn; q++)
+                {
+                    Vector2 w = bld.pts[p0 + q]; float dx = w.x - tp.x, dz = w.y - tp.z, rx = dx * cs - dz * sn, rz = dx * sn + dz * cs;
+                    sp[q] = new Vector2(C.x + rx * sc, C.y - rz * sc);
+                }
+                for (int q = 0; q < pn; q++) { Vector2 a = sp[q], d = sp[(q + 1) % pn]; area += a.x * d.y - d.x * a.y; }
+                Vector2 o = up * Mathf.Min(bld.h[b], heightCap);
+                int t0 = bld.triStart[b], t1 = bld.triStart[b + 1];
+                // the footprint (closes the block where no side covers it)
+                GL.Color(SideDark);
+                for (int t = t0; t < t1; t++) { var a = sp[bld.tris[t] - p0]; GL.Vertex3(a.x, a.y, 0); }
+                // the sides facing the viewer: the ones facing right a little lighter
+                for (int q = 0; q < pn; q++)
+                {
+                    Vector2 a = sp[q], d = sp[(q + 1) % pn], e = d - a;
+                    Vector2 nrm = area > 0 ? new Vector2(e.y, -e.x) : new Vector2(-e.y, e.x);
+                    float len = nrm.magnitude; if (len < 1e-4f) continue; nrm /= len;
+                    if (nrm.x * toViewer.x + nrm.y * toViewer.y <= 0) continue;
+                    GL.Color(Color.Lerp(SideDark, SideLight, Mathf.Clamp01(nrm.x)));
+                    Vector2 a2 = a + o, d2 = d + o;
+                    GL.Vertex3(a.x, a.y, 0); GL.Vertex3(d.x, d.y, 0); GL.Vertex3(d2.x, d2.y, 0);
+                    GL.Vertex3(a.x, a.y, 0); GL.Vertex3(d2.x, d2.y, 0); GL.Vertex3(a2.x, a2.y, 0);
+                }
+                GL.Color(Roof);
+                for (int t = t0; t < t1; t++) { var a = sp[bld.tris[t] - p0] + o; GL.Vertex3(a.x, a.y, 0); }
+                // the roof's thin light outline, inside the roof
+                GL.Color(RoofEdge);
+                for (int q = 0; q < pn; q++)
+                {
+                    Vector2 a = sp[q] + o, d = sp[(q + 1) % pn] + o, e = d - a; float len = e.magnitude; if (len < 1e-3f) continue;
+                    Vector2 nrm = (area > 0 ? new Vector2(-e.y, e.x) : new Vector2(e.y, -e.x)) * (ew / len); // inwards
+                    GL.Vertex3(a.x, a.y, 0); GL.Vertex3(d.x, d.y, 0); GL.Vertex3(d.x + nrm.x, d.y + nrm.y, 0);
+                    GL.Vertex3(a.x, a.y, 0); GL.Vertex3(d.x + nrm.x, d.y + nrm.y, 0); GL.Vertex3(a.x + nrm.x, a.y + nrm.y, 0);
+                }
+            }
+        }
+
+        static void Seg(Vector2 a, Vector2 b, float w, Color c, float ext = 0.3f)
         {
             Vector2 d = b - a; float L = d.magnitude; if (L < 1e-3f) return;
-            d /= L; Vector2 n = new Vector2(-d.y, d.x) * (w * 0.5f); a -= d * (w * 0.3f); b += d * (w * 0.3f);
+            d /= L; Vector2 n = new Vector2(-d.y, d.x) * (w * 0.5f); a -= d * (w * ext); b += d * (w * ext);
             GL.Color(c);
             GL.Vertex3(a.x + n.x, a.y + n.y, 0); GL.Vertex3(b.x + n.x, b.y + n.y, 0); GL.Vertex3(b.x - n.x, b.y - n.y, 0); GL.Vertex3(a.x - n.x, a.y - n.y, 0);
         }

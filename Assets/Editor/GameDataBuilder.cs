@@ -30,6 +30,7 @@ namespace Magistrala.EditorTools
         {
             if (!File.Exists(OutPath)) Build();
             else if (KartaBaker.Missing) KartaBaker.Bake(AssetDatabase.LoadAssetAtPath<GameWorld>(OutPath));
+            else if (KartaBaker.MiniMissing) KartaBaker.BakeMiniMenu();
         }
 
         /// (control / appr: the node's traffic control and per arriving edge id its approach control — priority / give_way / stop /
