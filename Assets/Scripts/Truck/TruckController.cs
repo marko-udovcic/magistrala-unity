@@ -136,7 +136,7 @@ public sealed class TruckController : MonoBehaviour
             foreach (var t in model.GetComponentsInChildren<Transform>(true)) if (t.name == spec.eyeNode) { CabinEyeLocal = transform.InverseTransformPoint(t.position); break; }
         // cab interior: steering wheel and instrument needles (nodes steering / needle_speed / needle_rpm, if the model has them)
         var rig = GetComponent<CabinRig>() ?? gameObject.AddComponent<CabinRig>();
-        if (PlayerTruck.Modern(spec.model)) { rig.speedMin = 0f; rig.speedMax = 180f; rig.speedSweepDeg = 260f; rig.rpmMax = 5000f; rig.sweepDeg = 260f; }
+        if (PlayerTruck.Modern(spec.model)) rig.Configure(spec.model); // each van's printed scales (Tools/vehicles/look/cab_layout.py)
         rig.Bind(this, model);
         // side mirrors that show the road behind in the cab view (nodes mglass_L / mglass_R)
         (GetComponent<MirrorCams>() ?? gameObject.AddComponent<MirrorCams>()).Bind(this, model);
