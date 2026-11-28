@@ -94,6 +94,7 @@ namespace Magistrala.EditorTools
                 Lit("Paving", new Color(.82f, .81f, .79f), .15f, 0, grey, "concrete_n.jpg", .8f),
                 DeckMat(),
                 CesteMaterials.Stone(Lit("IslandFill", new Color(.72f,.70f,.65f), .12f, 0, grey, "concrete_n.jpg", .6f), "otok"),
+                Galvanised(),
             };
         }
 
@@ -104,6 +105,10 @@ namespace Magistrala.EditorTools
             var m = Lit("Concrete", new Color(1f, 1f, .97f), .14f, 0, "PolyHaven/concrete_wall_007_d.jpg", "PolyHaven/concrete_wall_007_n.jpg", .9f);
             m.SetTextureScale("_BaseMap", new Vector2(1.45f, 1.45f)); EditorUtility.SetDirty(m); return m;
         }
+
+        /// guardrails (the GLBs' `guardrail` steel, RailSeams, D8Ograda; ograde2 28. 11.): hot-dip galvanised steel — mid grey, metallic,
+        /// rough (the old "Steel" at smoothness .55 mirrored the sky: the rails read white / plastic)
+        public static Material Galvanised() => Lit("Pocincano", new Color(.6f, .62f, .63f), .3f, .75f);
 
         static string GreyConcrete() { Tinted("concrete_d.jpg", "concrete_grey_d.jpg", new Color(1.55f, 1.55f, 1.53f), new Color(.2f, .2f, .2f), 0); return "concrete_grey_d.jpg"; }
 
@@ -178,7 +183,7 @@ namespace Magistrala.EditorTools
         {
             MainScene.Ensure();
             var models = WorldData.Models(); LaneProfile.Clear();
-            // the single median rail of the d02–d06 tiles gives way to the double guardrail Kambelovac → Lukšić (D8Ograda.cs, 28. 11.)
+            // the GLB tiles' single median rail gives way to the double guardrail along the whole D8 (D8Ograda.cs, ograde2 28. 11.)
             D8Ograda.Reset(); Debug.Log($"[d8ograda] {D8Ograda.FilterRails(models)} median section rails dropped");
             var root = Root("Roads");
             Dir(GEN + "/Roads");
@@ -194,8 +199,8 @@ namespace Magistrala.EditorTools
                 var glb = Glb.Read(W.KRIZ + m.glb);
                 // no bridge deck: its asphalt / paint lie on the (holed, lowered) terrain — nothing below to shadow, out of the shadow maps
                 bool flat = flatCast && !glb.Exists(g => g.name == "deck");
-                var v = new List<Vector3>[8]; var nr = new List<Vector3>[8]; var uv = new List<Vector2>[8]; var uv1 = new List<Vector2>[8]; var uv2 = new List<Vector2>[8];
-                for (int k = 0; k < 8; k++) { v[k] = new List<Vector3>(); nr[k] = new List<Vector3>(); uv[k] = new List<Vector2>(); uv1[k] = new List<Vector2>(); uv2[k] = new List<Vector2>(); }
+                var v = new List<Vector3>[9]; var nr = new List<Vector3>[9]; var uv = new List<Vector2>[9]; var uv1 = new List<Vector2>[9]; var uv2 = new List<Vector2>[9];
+                for (int k = 0; k < 9; k++) { v[k] = new List<Vector3>(); nr[k] = new List<Vector3>(); uv[k] = new List<Vector2>(); uv1[k] = new List<Vector2>(); uv2[k] = new List<Vector2>(); }
                 var groundRoads = m.roads.FindAll(r => r.lvl == 0);
                 var cv = new List<Vector3>(); var ci = new List<int>(); Overpasses.Plan ovPlan = null;
                 // mag-23-11-v2 advertising faces `ad_*` (own child renderers below) and, of the `structure` node, only their posts / poles /
@@ -264,6 +269,7 @@ namespace Magistrala.EditorTools
                         if (gm.name == "deck" && Mathf.Abs(fn.y) < .6f) k = 6; // deck sides / girders (asphalt-coloured in the GLB: the black footbridge)
                         if (gm.name == "sidewalk" && Mathf.Abs(fn.y) < .6f) k = 3; // GLB uses light-concrete vertex colour for the kerb face
                         if (gm.name == "island") k = Mathf.Abs(fn.y) > .6f ? 7 : 3;
+                        if (gm.name == "guardrail" && k == 2) k = 8; // galvanised (ograde2)
                         bool sameRoad = fr != null && fr[a].road >= 0 && fr[a].road == fr[b].road && fr[b].road == fr[c].road;
                         var pieces = kerbShape != null ? kerbShape.Triangles(P[a],P[b],P[c],Mathf.Abs(fn.y)<.6f)
                             : new[] {new[] {P[a],P[b],P[c]}};
@@ -292,7 +298,7 @@ namespace Magistrala.EditorTools
                 var allV = new List<Vector3>(); var allN = new List<Vector3>(); var allU = new List<Vector2>(); var subs = new List<int[]>(); var subMats = new List<Material>();
                 // welded: the triangles above are unindexed (3 vertices each) — identical corners (position, normal, all uvs) shared
                 // within a material: the GLBs' indexed meshes come back to ~1/4 of the vertices (vertex shading, shadow passes, memory)
-                for (int k = 0; k < 8; k++)
+                for (int k = 0; k < 9; k++)
                 {
                     if (v[k].Count == 0) continue;
                     var map = new Dictionary<(Vector3, Vector3, Vector2, Vector2, Vector2), int>(v[k].Count / 3);
@@ -340,12 +346,12 @@ namespace Magistrala.EditorTools
                 }
             }
             // section rails continued across the seams into the junction models (no guardrails in their GLBs), sloped terminals
-            Debug.Log(RailSeams.Build(models, gos, mats[2], railPhys));
+            Debug.Log(RailSeams.Build(models, gos, mats[8], railPhys));
             // the D8's raised central median with kerbs on both edges (MedianKerbs.cs, 28. 11.)
             Debug.Log(MedianKerbs.Build(models, root.transform, mats[3]));
             // the raised sidewalks on the D8's outer edges, Kambelovac → Lukšić (D8Plocnik.cs, 28. 11.)
             Debug.Log(D8Plocnik.Build(models, root.transform, mats[3], mats[5]));
-            Debug.Log(D8Ograda.Build(models, root.transform, mats[2], railPhys));
+            Debug.Log(D8Ograda.Build(models, root.transform, mats[8], railPhys));
             AssetDatabase.SaveAssets();
             Debug.Log($"[Magistrala] roads: {models.Count} models, {tris} triangles");
         }

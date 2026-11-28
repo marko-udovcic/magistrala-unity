@@ -25,10 +25,15 @@ namespace Magistrala.EditorTools
         public const string NAME = "Razdjelni";
         const float H = .18f, KW = .18f, FILL = .13f, CHUNK = 150;
 
+        /// the built median's runs (2 m sections): edges lo / hi (game z) and the road heights just outside them (world y) — the median
+        /// guardrails (D8Ograda) follow exactly these edges and the final road surface
+        public static List<List<(double x, double lo, double hi, float yl, float yr)>> Runs = new List<List<(double, double, double, float, float)>>();
+
         public static bool IsMedian(Collider c) => c && c.transform.parent && c.transform.parent.name == NAME;
 
         public static string Build(List<ModelJ> models, Transform roads, Material kerb)
         {
+            Runs.Clear();
             if (!On) return "[razdjelni] off";
             var cols = MedianHedge.MedianLine(models, 1.0).OrderBy(c => c.x).ToList();
             if (cols.Count == 0) return "[razdjelni] no median columns";
@@ -106,14 +111,14 @@ namespace Magistrala.EditorTools
             foreach (var r in runs)
             {
                 // the section at each column (unity coords): lateral points from the lo edge to the hi edge
-                var sec = new List<Vector3[]>();
+                var sec = new List<Vector3[]>(); var run = new List<(double, double, double, float, float)>(); Runs.Add(run);
                 float lastL = float.NaN, lastR = float.NaN;
                 foreach (var (x, lo, hi) in r)
                 {
                     double t = Ter(x, (lo + hi) / 2);
                     float yl = Road(x, lo - .25, t), yr = Road(x, hi + .25, t);
                     if (float.IsNaN(yl)) yl = float.IsNaN(lastL) ? (float)t : lastL; if (float.IsNaN(yr)) yr = float.IsNaN(lastR) ? (float)t : lastR;
-                    lastL = yl; lastR = yr;
+                    lastL = yl; lastR = yr; run.Add((x, lo, hi, yl, yr));
                     double zc = (lo + hi) / 2; float yc = Mathf.Max((yl + yr) / 2 + FILL + .03f, (float)t + .04f);
                     Vector3 P(double z, float y) => W.U(x, y, z);
                     // (game z grows north = unity −z): 0 lo outer foot, 1 lo outer top, 2 lo chamfer, 3 lo inner top, 4 lo inner foot (fill),
