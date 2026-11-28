@@ -161,6 +161,8 @@ namespace Magistrala.EditorTools
                 if (!it.place) continue; cand++;
                 double x = it.x, z = it.z;
                 if (it.area == "D8 razdjelni" && D8Ograda.NoHedge(x, z)) { No("Kambelovac – Lukšić: median guardrail, no hedge (D8Ograda)"); continue; }
+                // between the two median guardrails: on the median's centre line (ograde2)
+                if (it.area == "D8 razdjelni" && D8Ograda.Centre(x, z, out double zc)) z = zc;
                 if (!NaturePass.In(x, z)) { No("outside the world"); continue; }
                 var near = Models(x, z);
                 if (LaneProfile.OnAsphalt(near, x, z)) { No("model asphalt"); continue; }
