@@ -4,8 +4,11 @@ using UnityEngine.Rendering.Universal;
 
 namespace Magistrala
 {
-    /// V: vrijeme sunčano ↔ oblačno + kiša (command line `-vrijeme kisa`). Attaches itself (no scene change).
-    /// Rain is a modifier over whatever LightPreset shows (day or the G sunset): flat grey overcast sky blended over the HDRI,
+    /// The weather (Marko 28. 11.): vedro / djelomično oblačno (cumulus) / oblačno / kiša, any of them at any time of day. Each game day
+    /// has its weather (WeatherPlan: Split's climatology for the month, kept for a few days, one slow change a day at most); V cycles
+    /// them by hand, `-vrijeme vedro|djelomicno|oblacno|kisa` holds one. Attaches itself (no scene change).
+    /// Overcast / rain is a modifier over whatever LightPreset shows (it re-bases 4× a second as the day goes): the overcast dome in the
+    /// DaySky (_Overcast), cumulus cover (global _CloudCover),
     /// sun and its shadows almost gone, flat grey ambient, dense grey fog, brighter / flatter / less saturated grade, reflection
     /// probes swapped for one rendered from the overcast sky, a wet road (global _Wetness in Asphalt / VertexColorLit), GPU rain
     /// streaks around the camera and drops on the lens. Changes fade over ~3 s; G while raining re-applies the rain on the new light.
@@ -13,9 +16,13 @@ namespace Magistrala
     public class WeatherSystem : MonoBehaviour
     {
         public static WeatherSystem Instance { get; private set; }
-        public static bool Raining => Instance && Instance.target > .5f;
+        public static bool Raining => Instance && Instance.rainTarget > .5f;
         public static float Wetness => Instance ? Instance.wet : 0f;
-        public static string Label => Raining ? "kiša" : "sunčano";
+        public static string Label => Instance ? WeatherPlan.Names[(int)Instance.kind] : "vedro";
+        /// per weather: overcast look (0..1), rain (0/1), cumulus cover
+        static readonly float[] OvercastOf = { 0, .1f, .8f, 1 }, RainOf = { 0, 0, 0, 1 }, CloudOf = { .2f, .6f, .9f, 1 };
+        WeatherPlan.W kind; bool manual; float rainTarget, rk, cloud = .2f, cloudTarget = .2f, planT, probeAge; int lastProbeSet = -1;
+        static readonly int ID_Cloud = Shader.PropertyToID("_CloudCover");
 
         [Header("kiša")]
         public Color rainFog = new Color(.60f, .63f, .66f);
@@ -33,7 +40,7 @@ namespace Magistrala
         }
         B b; bool haveBase;
         float target, k, wet; // target 0/1, k = applied blend, wet = road wetness (lags: dries slower than it soaks)
-        bool lastGolden; LightPreset lp; Light sun;
+        LightPreset lp; Light sun;
         ColorAdjustments ca; WhiteBalance wbc; Bloom bloom; Vignette vig;
         ReflectionProbe[] probes; ReflectionProbe skyProbe; int skyProbeId = -1; bool skyProbeReady, useGradient, rtProbes, rtProbesSaved; float probeT; Texture rainRefl;
         Material skyMat, rainMat, lensMat; GameObject rainGo, lensGo; Mesh rainMesh; int rainN;
@@ -50,7 +57,7 @@ namespace Magistrala
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Attach()
         {
-            Shader.SetGlobalFloat(ID_Wetness, 0);
+            Shader.SetGlobalFloat(ID_Wetness, 0); Shader.SetGlobalFloat(ID_Cloud, .2f);
             if (FindFirstObjectByType<WeatherSystem>()) return;
             var go = new GameObject("WeatherSystem"); DontDestroyOnLoad(go); go.AddComponent<WeatherSystem>();
         }
@@ -62,30 +69,57 @@ namespace Magistrala
             lp = FindFirstObjectByType<LightPreset>();
             var args = System.Environment.GetCommandLineArgs();
             for (int i = 0; i < args.Length - 1; i++)
-                if (args[i] == "-vrijeme") { string w = args[i + 1].ToLowerInvariant(); if (w.StartsWith("ki")) { target = 1; k = 1; wet = 1; } }
+                if (args[i] == "-vrijeme")
+                {
+                    string w = args[i + 1].ToLowerInvariant();
+                    var kw = w.StartsWith("ki") ? WeatherPlan.W.Kisa : w.StartsWith("dj") || w.StartsWith("dje") ? WeatherPlan.W.Djelomicno : w.StartsWith("ob") ? WeatherPlan.W.Oblacno : WeatherPlan.W.Vedro;
+                    manual = true; SetKind(kw); k = target; rk = rainTarget; wet = rainTarget; cloud = cloudTarget;
+                }
             // comparing: -vrijeme-odsjaj gradijent = rain reflections from the gradient cube instead of the sky probe
             for (int i = 0; i < args.Length - 1; i++)
                 if (args[i] == "-vrijeme-odsjaj") useGradient = args[i + 1] == "gradijent";
             // testing the fade: -vrijeme-prebaci 15 = press V after 15 s
             for (int i = 0; i < args.Length - 1; i++)
                 if (args[i] == "-vrijeme-prebaci") float.TryParse(args[i + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out toggleAt);
-            if (target > 0) { Snapshot(); ApplyAll(); Debug.Log("[vrijeme] kiša (naredbeni redak)"); }
+            Shader.SetGlobalFloat(ID_Cloud, cloud);
+            if (target > 0) { Snapshot(); ApplyAll(); Debug.Log($"[vrijeme] {Label} (naredbeni redak)"); }
         }
 
-        public void Set(bool rain, bool instant = false)
+        void SetKind(WeatherPlan.W w) { kind = w; target = OvercastOf[(int)w]; rainTarget = RainOf[(int)w]; cloudTarget = CloudOf[(int)w]; }
+
+        /// rain on / off by hand (old callers): kiša or vedro
+        public void Set(bool rain, bool instant = false) => Set(rain ? WeatherPlan.W.Kisa : WeatherPlan.W.Vedro, instant);
+        public void Set(WeatherPlan.W w, bool instant = false)
         {
-            if (rain && !haveBase) Snapshot();
-            target = rain ? 1 : 0;
-            if (instant) { k = target; wet = target; ApplyAll(); }
+            manual = true;
+            SetKind(w);
+            if (target > 0 && !haveBase) Snapshot();
+            if (instant) { k = target; rk = rainTarget; wet = rainTarget; cloud = cloudTarget; Shader.SetGlobalFloat(ID_Cloud, cloud); if (haveBase) ApplyAll(); }
             toastUntil = Time.unscaledTime + 2f;
-            Debug.Log("[vrijeme] " + (rain ? "kiša" : "sunčano"));
+            Debug.Log("[vrijeme] " + Label);
+        }
+
+        /// LightPreset has just written the light of this moment: the weather goes on top of it again (no environment update:
+        /// LightPreset does that after this)
+        public void Rebase() { if (!haveBase) return; Snapshot(); ApplyAll(false); }
+
+        /// the day's weather from the plan (no hand override): targets blended through the day's one change
+        void FollowPlan()
+        {
+            var g = Game.MagistralaGame.I; if (manual || g == null || g.S == null) return;
+            WeatherPlan.At(g.CalDay, g.Hour, out var from, out var to, out var kk);
+            kind = kk < .5f ? from : to;
+            target = Mathf.Lerp(OvercastOf[(int)from], OvercastOf[(int)to], kk);
+            rainTarget = Mathf.Lerp(RainOf[(int)from], RainOf[(int)to], kk);
+            cloudTarget = Mathf.Lerp(CloudOf[(int)from], CloudOf[(int)to], kk);
+            if (target > 0 && !haveBase) Snapshot();
         }
 
         // the light as LightPreset (or the scene) leaves it: rain is blended over this, and it comes back when rain stops
         void Snapshot()
         {
             if (!lp) lp = FindFirstObjectByType<LightPreset>();
-            if (lp) { lp.Init(); lastGolden = lp.Golden; }
+            if (lp) lp.Init();
             sun = lp ? lp.GetComponent<Light>() : RenderSettings.sun;
             if (!sun) foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None)) if (l.type == LightType.Directional) { sun = l; break; }
             if (!ca)
@@ -99,7 +133,7 @@ namespace Magistrala
                 sunI = sun ? sun.intensity : 1, shadow = sun ? sun.shadowStrength : 1,
                 fogD = RenderSettings.fogDensity, fog = RenderSettings.fogColor, fogMode = RenderSettings.fogMode, shift = lp ? lp.GradeShift : Vector4.zero,
                 sky = RenderSettings.ambientSkyColor, eq = RenderSettings.ambientEquatorColor, ground = RenderSettings.ambientGroundColor,
-                exposure = ca ? ca.postExposure.value - CameraFeel.ExposureOffset : 0, /* without the eye adaptation */ contrast = ca ? ca.contrast.value : 0, sat = ca ? ca.saturation.value : 0,
+                exposure = lp ? lp.BaseExposure : ca ? ca.postExposure.value - CameraFeel.ExposureOffset : 0, /* without the eye adaptation */ contrast = ca ? ca.contrast.value : 0, sat = ca ? ca.saturation.value : 0,
                 wb = wbc ? wbc.temperature.value : 0, bloomT = bloom ? bloom.threshold.value : 1, bloomI = bloom ? bloom.intensity.value : 0, vig = vig ? vig.intensity.value : 0,
                 skybox = RenderSettings.skybox == skyMat ? b.skybox : RenderSettings.skybox,
                 defRefl = RenderSettings.customReflectionTexture, reflMode = RenderSettings.defaultReflectionMode,
@@ -109,6 +143,7 @@ namespace Magistrala
             haveBase = true;
             // overcast sky: the base HDRI's mapping copied so the blend starts from exactly what was on screen
             if (!skyMat) { var sh = Shader.Find("Magistrala/OvercastSky"); if (sh) skyMat = new Material(sh) { name = "OvercastSky (runtime)" }; }
+            if (b.skybox && b.skybox.HasProperty(ID_Overcast)) return; // DaySky: its own overcast dome
             if (skyMat)
             {
                 var bs = b.skybox;
@@ -122,12 +157,13 @@ namespace Magistrala
                     if (bs.HasProperty("_Rotation")) skyMat.SetFloat("_Rotation", bs.GetFloat("_Rotation"));
                 }
             }
-            skyProbeReady = false; // the rain probe is rendered from the final sky (G changes the base)
         }
 
-        Color RainFogNow => Color.Lerp(rainFog, b.fog, .15f);
+        /// how bright the base light is (1 by day, ~.1 at night): the overcast's own colours scale with it (rain at night stays night)
+        float BaseBright => Mathf.Clamp01((b.sky.r * .3f + b.sky.g * .59f + b.sky.b * .11f) / .7f);
+        Color RainFogNow => Color.Lerp(rainFog * BaseBright, b.fog, .15f);
 
-        void ApplyAll()
+        void ApplyAll(bool env = true)
         {
             if (!haveBase) return;
             float s = k;
@@ -139,23 +175,25 @@ namespace Magistrala
             RenderSettings.fogDensity = Mathf.Lerp(exp2 && s > .001f ? b.fogD * .5f : b.fogD, fogDensity, s * s);
             RenderSettings.fogColor = Color.Lerp(b.fog, RainFogNow, s);
             float tintK = .12f; // a trace of the base (sunset) light survives the clouds
-            RenderSettings.ambientSkyColor = Color.Lerp(b.sky, Color.Lerp(ambSky, b.sky, tintK), s);
-            RenderSettings.ambientEquatorColor = Color.Lerp(b.eq, Color.Lerp(ambEq, b.eq, tintK), s);
-            RenderSettings.ambientGroundColor = Color.Lerp(b.ground, Color.Lerp(ambGround, b.ground, tintK), s);
-            if (ca) { ca.postExposure.value = b.exposure + (exposureAdd - b.shift.x) * s; ca.contrast.value = b.contrast + (contrastAdd - b.shift.y) * s; ca.saturation.value = b.sat + (saturationAdd - b.shift.z) * s; }
+            float bb = BaseBright;
+            RenderSettings.ambientSkyColor = Color.Lerp(b.sky, Color.Lerp(ambSky * bb, b.sky, tintK), s);
+            RenderSettings.ambientEquatorColor = Color.Lerp(b.eq, Color.Lerp(ambEq * bb, b.eq, tintK), s);
+            RenderSettings.ambientGroundColor = Color.Lerp(b.ground, Color.Lerp(ambGround * bb, b.ground, tintK), s);
+            if (ca) { ca.postExposure.value = b.exposure + (exposureAdd * bb - b.shift.x) * s; ca.contrast.value = b.contrast + (contrastAdd - b.shift.y) * s; ca.saturation.value = b.sat + (saturationAdd - b.shift.z) * s; }
             if (wbc) wbc.temperature.value = b.wb + (wbAdd - b.shift.w) * s;
             if (bloom) { bloom.threshold.value = Mathf.Lerp(b.bloomT, Mathf.Max(b.bloomT, 1.1f), s); bloom.intensity.value = Mathf.Lerp(b.bloomI, b.bloomI * .6f, s); }
             if (vig) vig.intensity.value = Mathf.Lerp(b.vig, Mathf.Max(b.vig, vignette), s);
-            if (skyMat && s > 0.001f) { skyMat.SetFloat(ID_Overcast, Mathf.SmoothStep(0, 1, s)); RenderSettings.skybox = skyMat; }
+            if (b.skybox && b.skybox.HasProperty(ID_Overcast)) { b.skybox.SetFloat(ID_Overcast, Mathf.SmoothStep(0, 1, s)); if (RenderSettings.skybox != b.skybox) RenderSettings.skybox = b.skybox; }
+            else if (skyMat && s > 0.001f) { skyMat.SetFloat(ID_Overcast, Mathf.SmoothStep(0, 1, s)); RenderSettings.skybox = skyMat; }
             else if (b.skybox) RenderSettings.skybox = b.skybox;
-            bool rainProbes = s > .5f && rainRefl;
+            bool rainProbes = s > .6f && rainRefl;
             for (int i = 0; i < probes.Length; i++)
                 if (probes[i]) probes[i].customBakedTexture = rainProbes ? rainRefl : b.probes[i];
             RenderSettings.defaultReflectionMode = rainProbes ? DefaultReflectionMode.Custom : b.reflMode;
             RenderSettings.customReflectionTexture = rainProbes ? rainRefl : b.defRefl;
-            DynamicGI.UpdateEnvironment();
+            if (env) DynamicGI.UpdateEnvironment();
             Shader.SetGlobalFloat(ID_Wetness, wet);
-            SetCameraColor(s > .001f);
+            SetCameraColor(rk > .001f);
         }
 
         // reflections under the overcast: one realtime probe that sees only the sky (no geometry), rendered once
@@ -279,33 +317,38 @@ namespace Magistrala
         void Update()
         {
             var kb = UnityEngine.InputSystem.Keyboard.current;
-            if (kb != null && kb.vKey.wasPressedThisFrame) Set(target < .5f);
-            if (toggleAt > 0 && Time.timeSinceLevelLoad > toggleAt) { toggleAt = -1; Set(target < .5f); }
+            if (kb != null && kb.vKey.wasPressedThisFrame) Set((WeatherPlan.W)(((int)kind + 1) % 4));
+            if (toggleAt > 0 && Time.timeSinceLevelLoad > toggleAt) { toggleAt = -1; Set((WeatherPlan.W)(((int)kind + 1) % 4)); }
+            planT -= Time.unscaledDeltaTime;
+            if (planT <= 0) { planT = 1; FollowPlan(); }
         }
 
         void LateUpdate()
         {
             if (!cam || !cam.isActiveAndEnabled) { cam = Camera.main; chase = null; haveCam = false; camData = null; camColorSaved = false; }
             float dt = Mathf.Max(Time.deltaTime, 1e-4f);
-            // G pressed: LightPreset has just applied its full preset (it overwrites every value rain touches) → new base, rain on top
-            if (lp && haveBase && lp.Golden != lastGolden) { Snapshot(); ApplyAll(); }
             bool changing = !Mathf.Approximately(k, target);
             if (changing)
             {
                 k = Mathf.MoveTowards(k, target, dt / Mathf.Max(.01f, fadeTime));
-                ApplyAll();
+                ApplyAll(false);
             }
-            float wantWet = target;
+            rk = Mathf.MoveTowards(rk, rainTarget, dt / Mathf.Max(.01f, fadeTime));
+            if (!Mathf.Approximately(cloud, cloudTarget)) { cloud = Mathf.MoveTowards(cloud, cloudTarget, dt / Mathf.Max(.01f, fadeTime)); Shader.SetGlobalFloat(ID_Cloud, cloud); }
+            float wantWet = rainTarget;
             if (!Mathf.Approximately(wet, wantWet))
             {
                 wet = Mathf.MoveTowards(wet, wantWet, dt / (wantWet > wet ? fadeTime * 2f : fadeTime * 6f)); // soaks in ~6 s, dries in ~18 s
                 Shader.SetGlobalFloat(ID_Wetness, wet);
             }
-            // mirage over hot asphalt (Asphalt _Heat): dry day only, not at sunset
-            float heat = (1f - wet) * (lp && lp.Golden ? 0f : 1f);
+            // mirage over hot asphalt (Asphalt _Heat): dry sunny day only, not at sunset / night
+            float heat = (1f - wet) * (1f - k) * (lp ? lp.DayK * Mathf.Clamp01((lp.SunElev - 20) / 15f) : 1f);
+            heat = Mathf.Round(heat * 50) / 50; // (a global per frame only when it really changes)
             if (!Mathf.Approximately(heat, lastHeat)) { lastHeat = heat; Shader.SetGlobalFloat(ID_Heat, heat); }
-            // reflection probe of the overcast sky once the sky is fully grey
-            if (k >= .999f && !skyProbeReady)
+            // reflection probe of the overcast sky once the sky is grey; again when the light's probe set changes (dusk, night) or every 90 s
+            int ps = lp ? lp.ProbeSet : 0;
+            if (skyProbeReady && (ps != lastProbeSet || Time.unscaledTime - probeAge > 90)) skyProbeReady = false;
+            if (k >= .6f && Mathf.Approximately(k, target) && !skyProbeReady)
             {
                 if (skyProbeId < 0) { RenderSkyProbe(); probeT = Time.unscaledTime; }
                 else if (skyProbe.IsFinishedRendering(skyProbeId) || Time.unscaledTime - probeT > 2f)
@@ -323,22 +366,28 @@ namespace Magistrala
                         catch (System.Exception e) { Debug.LogWarning("[vrijeme] kopija sonde: " + e.Message); }
                     }
                     var old = rainRefl;
-                    rainRefl = ok ? tex : GradientCube(); skyProbeReady = true; skyProbeId = -1;
+                    rainRefl = ok ? tex : GradientCube(); skyProbeReady = true; skyProbeId = -1; lastProbeSet = ps; probeAge = Time.unscaledTime;
                     if (old && old != rainRefl) { ApplyAll(); Destroy(old); } // G in rain renders a new one
                     if (rtProbesSaved) QualitySettings.realtimeReflectionProbes = rtProbes;
                     Debug.Log($"[vrijeme] odsjaji: {(ok ? "nebo (realtime sonda)" : "gradijent")} (tekstura {(tex ? tex.width + " px" : "nema")}, gotova {fin}), {probes.Length} sondi");
                     ApplyAll();
                 }
             }
-            if (k <= 0.001f)
+            if (k <= 0.001f && rk <= 0.001f)
             {
                 if (rainGo && rainGo.activeSelf) rainGo.SetActive(false);
                 if (lensGo && lensGo.activeSelf) lensGo.SetActive(false);
                 Shader.SetGlobalFloat(ID_RainI, 0);
-                if (haveBase && target <= 0) { haveBase = false; SetCameraColor(false); } // back to the plain base (the road still dries)
+                if (haveBase && target <= 0 && rainTarget <= 0) { haveBase = false; SetCameraColor(false); } // back to the plain base (the road still dries)
                 return;
             }
             if (!cam) return;
+            if (rk <= .001f)
+            {   // oblačno: the grey light without rain
+                if (rainGo && rainGo.activeSelf) rainGo.SetActive(false);
+                if (lensGo && lensGo.activeSelf) lensGo.SetActive(false);
+                Shader.SetGlobalFloat(ID_RainI, 0); return;
+            }
             if (camData && camData.antialiasing == AntialiasingMode.TemporalAntiAliasing) SetCameraColor(true); // K put TAA back
             EnsureRainObjects();
             Vector3 cp = cam.transform.position;
@@ -357,10 +406,10 @@ namespace Magistrala
                 rainMat.SetVector(ID_Wind, new Vector3(1.2f, 0, .6f));
                 rainMat.SetFloat(ID_Speed, 8.5f);
                 rainMat.SetFloat(ID_Shutter, .04f);
-                rainMat.SetFloat(ID_Amount, k);
+                rainMat.SetFloat(ID_Amount, rk);
                 if (!chase) chase = cam.GetComponent<TruckChaseCamera>();
                 rainMat.SetFloat(ID_Near, chase && chase.CabinView ? 2.3f : .7f);
-                Shader.SetGlobalFloat(ID_RainI, k);
+                Shader.SetGlobalFloat(ID_RainI, rk);
                 rainMat.SetFloat(ID_Alpha, .5f);
                 Color fc = RenderSettings.fogColor.linear;
                 rainMat.SetColor(ID_RainColor, new Color(fc.r * 1.7f, fc.g * 1.7f, fc.b * 1.75f, 1));
@@ -373,7 +422,7 @@ namespace Magistrala
             {
                 if (!lensGo.activeSelf) lensGo.SetActive(true);
                 // under a bridge / dry: no new drops (the existing ones just dry with k)
-                lensMat.SetFloat(ID_LensAmount, k * .9f);
+                lensMat.SetFloat(ID_LensAmount, rk * .9f);
                 lensMat.SetFloat(ID_LensWind, Mathf.Clamp01(camVel.magnitude / 25f));
             }
         }
@@ -382,7 +431,7 @@ namespace Magistrala
         {
             if (Time.unscaledTime > toastUntil) return;
             toastStyle ??= new GUIStyle(GUI.skin.box) { fontSize = 22, alignment = TextAnchor.MiddleCenter, normal = { textColor = Color.white } };
-            GUI.Box(new Rect(Screen.width * .5f - 200, Screen.height * .25f, 400, 46), "Vrijeme: " + (target > .5f ? "oblačno, kiša" : "sunčano") + "  (V)", toastStyle);
+            GUI.Box(new Rect(Screen.width * .5f - 200, Screen.height * .25f, 400, 46), "Vrijeme: " + Label + "  (V)", toastStyle);
         }
 
         void OnDisable()

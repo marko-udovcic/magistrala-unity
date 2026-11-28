@@ -21,7 +21,7 @@ Shader "Magistrala/WindowInterior"
             half _FarFrac;
         CBUFFER_END
         TEXTURE2D(_Rooms); SAMPLER(sampler_Rooms);
-        float _Wetness;
+        float _Wetness, _WindowLights;
 
         struct Attributes
         {
@@ -90,8 +90,9 @@ Shader "Magistrala/WindowInterior"
             // lighting: daylight inside is dim; lamps on when the sun is low (by window), warm or cool
             Light sun = GetMainLight();
             half day = saturate(sun.direction.y * 3);
-            half dusk = saturate((.38 - sun.direction.y) * 3.2);
-            half lit = step(frac(rnd * 71.3), .08 + .27 * dusk) * saturate(dusk * 1.5); // golden hour ~1/3 of the rooms
+            // _WindowLights (LightPreset.LampLevel, global): 0 by day, ~.5 at sunset, 1 at night (the moon is the main light then)
+            half dusk = _WindowLights;
+            half lit = step(frac(rnd * 71.3), .06 + .36 * dusk) * saturate(dusk * 1.6); // sunset ~1/4 of the rooms, night ~2/5
             half3 lamp = lerp(half3(1, .72, .42), half3(.95, .9, .8), step(frac(rnd * 5.1), .25));
             half3 amb = SampleSH(half3(0, 1, 0));
             half3 col = room * (amb * .35 + sun.color * .05 * day) + room * lamp * lit * 1.6;
