@@ -12,15 +12,17 @@ namespace Magistrala
         // glass (28. 11., Marko: "stakla izgledaju mliječno"): a near-black tint at alpha ~.3 – with the premultiplied blend the
         // albedo only darkens what is behind, the sky / street comes from the reflection (smoothness ~.97, URP's fresnel).
         // paintN / grime: the detail normal map's strength on the paint and the dirt at the sills / arches (Detail below)
-        struct Profile { public float paintRough, coat, coatRough, boxCoat, glassA, glassRough, paintN, grime; public Color glassTint; }
+        struct Profile { public float paintRough, coat, coatRough, boxCoat, glassA, glassRough, paintN, grime; public Color glassTint, white; }
         static Profile For(string id) => id switch
         {
             // Mate's old L3H2 van: the paint has lost its gloss (chalky white, a thin worn coat), dings, dirty sills
-            "galebl3h2" => new Profile { paintRough = .4f, coat = .1f, coatRough = .3f, boxCoat = .3f, glassA = .3f, glassRough = .05f, glassTint = new Color(.03f, .034f, .034f), paintN = .8f, grime = 1f },
-            // the firm's van: a clean modern white with a deep coat (smoothness ~.75 under a glossy coat), light road grime
-            "sprinter" or "mali" or "l4h1" => new Profile { paintRough = .25f, coat = .8f, coatRough = .06f, boxCoat = .6f, glassA = .3f, glassRough = .03f, glassTint = new Color(.012f, .016f, .02f), paintN = .5f, grime = .55f },
+            "galebl3h2" => new Profile { paintRough = .4f, coat = .1f, coatRough = .3f, boxCoat = .3f, glassA = .3f, glassRough = .05f, glassTint = new Color(.03f, .034f, .034f), paintN = .55f, grime = 1f, white = new Color(.80f, .80f, .77f) },
+            // the firm's van: a clean modern white under a satin-glossy coat. kombi3 (29. 11., Marko: dark blotches on the bonnets,
+            // the coat mirrored the pine crowns): a softer coat (.12 rough, .55 strength), the base a touch rougher, the waviness
+            // in the detail map much weaker; the white a slightly warm grey-white, not pure (real van whites are ~.8 albedo)
+            "sprinter" or "mali" or "l4h1" => new Profile { paintRough = .3f, coat = .55f, coatRough = .12f, boxCoat = .45f, glassA = .3f, glassRough = .03f, glassTint = new Color(.012f, .016f, .02f), paintN = .35f, grime = .5f, white = new Color(.85f, .845f, .82f) },
             // Generic fallback finish for editor previews
-            _ => new Profile { paintRough = .28f, coat = 1f, coatRough = .05f, boxCoat = .55f, glassA = .3f, glassRough = .03f, glassTint = new Color(.012f, .016f, .02f), paintN = .6f, grime = .5f },
+            _ => new Profile { paintRough = .28f, coat = 1f, coatRough = .05f, boxCoat = .55f, glassA = .3f, glassRough = .03f, glassTint = new Color(.012f, .016f, .02f), paintN = .4f, grime = .5f, white = new Color(.82f, .815f, .79f) },
         };
 
         static readonly int BaseColor = Shader.PropertyToID("baseColorFactor"), BaseTex = Shader.PropertyToID("baseColorTexture"),
@@ -55,6 +57,7 @@ namespace Magistrala
                         // white paint – the Sprinter's projector was a white disc. TruckLights' emission lights them up.
                         m.renderQueue = LampQueue; m.SetColor(BaseColor, new Color(.42f, .43f, .45f, 1)); m.SetFloat(Metal, .5f); m.SetFloat(Rough, .05f);
                     }
+                    if (!NoDetail) Interior(r, i, m, n, detail);
                     if (n.StartsWith("i_") || n.StartsWith("v2_") || n.StartsWith("v3_") || n.StartsWith("M_") || n.StartsWith("cargo") || n.StartsWith("pallet")) continue; // the cab interior / load
                     switch (n)
                     {
@@ -64,12 +67,14 @@ namespace Magistrala
                             var src = m.IsKeywordEnabled("_OCCLUSION") ? coatOccSrc : coatSrc;
                             if (!m.shader.name.EndsWith("Clearcoat") && src) { mats[i] = m = Recoat(m, src); changed = true; }
                             m.SetFloat(Rough, P.paintRough); m.SetFloat(Coat, P.coat); m.SetFloat(CoatRough, P.coatRough);
-                            if (id == "galebl3h2") m.SetColor(BaseColor, new Color(.80f, .80f, .77f)); // a faintly yellowed white
+                            if (!m.GetTexture(BaseTex)) m.SetColor(BaseColor, P.white); // Galeb: a faintly yellowed white; firm vans: warm grey-white
                             nPaint++; break;
                         }
                         case "box_panel": case "box_panel_w":
                             detail.Add(((MeshRenderer)r, i, Kind.Paint));
-                            m.SetFloat(Coat, P.boxCoat); m.SetFloat(CoatRough, .12f); m.SetFloat(Rough, .38f); nPaint++; break;
+                            m.SetFloat(Coat, P.boxCoat); m.SetFloat(CoatRough, .14f); m.SetFloat(Rough, .38f);
+                            if (!m.GetTexture(BaseTex)) m.SetColor(BaseColor, P.white * 1.01f);
+                            nPaint++; break;
                         case "glass": case "Vitre": case "lens_clear":
                             if (glassSrc) { mats[i] = m = Recoat(m, glassSrc); changed = true; }
                             // lamp lens: clear polycarbonate – the reflection only, a near-black albedo (28. 11.: the old milky
@@ -102,6 +107,7 @@ namespace Magistrala
             if (lampReflector) HeadReflectors(root);
             if (!NoDetail) Detail(root, detail, P);
             ContactShadow(root);
+            if (lampReflector) VanProbe.Attach(root); // the player van's own (time-sliced) reflection probe, -vozprobe 0 = off
             Debug.Log($"[vozlook] {id}: lak {nPaint}, stakla {nGlass}, metal {nMetal}, plastika {nPlastic}, svjetla {nLamp}");
         }
 
@@ -162,10 +168,37 @@ namespace Magistrala
         // ------------------------------------------------------------------ detail normals + grime
         /// -vozdetalj 0: A/B without the detail normal maps / grime
         public static readonly bool NoDetail = Arg("-vozdetalj") == "0";
-        enum Kind { Paint, Plastic, Tyre }
+        enum Kind { Paint, Plastic, Tyre, Fabric, Leather, Dash, Rubber }
+        // per kind: one tile of the map in metres, the normal strength
+        static readonly float[] KindTile = { 1f, .2f, .25f, .1f, .1f, .12f, .25f };
+        static readonly float[] KindN = { 0f, .45f, .6f, .9f, .7f, .55f, .4f };
         static readonly int NormTex = Shader.PropertyToID("normalTexture"), NormScale = Shader.PropertyToID("normalTexture_scale"),
             NormUv = Shader.PropertyToID("normalTexture_texCoord"), NormSt = Shader.PropertyToID("normalTexture_ST");
-        static Texture2D paintN, plasticN, tyreN;
+        static Texture2D paintN, plasticN, tyreN, fabricN, leatherN;
+        static Texture2D KindTex(Kind k) => k switch
+        {
+            Kind.Paint => paintN, Kind.Plastic or Kind.Dash => plasticN, Kind.Tyre or Kind.Rubber => tyreN, Kind.Fabric => fabricN, _ => leatherN,
+        };
+
+        /// kombi3 (29. 11.): the cab – what the driver looks at for hours. Seats get a woven cloth normal, the steering wheel rim
+        /// pebbled leather, dashboard / door cards / trim a fine grained plastic, the door / window seals rubber grain; the
+        /// dashboard a hair lighter than black (.04 read as a flat hole, real dashboards are dark grey ~.06), cloth fully rough.
+        /// The baked vertex AO (Tools/vehicles/look/bake_vertex_ao.py) darkens the corners, under the dash, around the gauges.
+        static void Interior(Renderer r, int i, Material m, string n, System.Collections.Generic.List<(MeshRenderer r, int sub, Kind k)> detail)
+        {
+            if (r is not MeshRenderer mr) return;
+            switch (n)
+            {
+                case "i_Interior_Seat": detail.Add((mr, i, Kind.Fabric)); m.SetFloat(Rough, .95f); break;
+                case "i_Interior_Dash":
+                    bool wheel = r.name.StartsWith("steering");
+                    detail.Add((mr, i, wheel ? Kind.Leather : Kind.Dash)); m.SetFloat(Rough, wheel ? .55f : .68f);
+                    if (!m.GetTexture(BaseTex)) m.SetColor(BaseColor, wheel ? new Color(.035f, .035f, .037f) : new Color(.068f, .07f, .074f));
+                    break;
+                case "i_Interior_Trim": detail.Add((mr, i, Kind.Dash)); m.SetFloat(Rough, .7f); break;
+                case "i_Rubber": detail.Add((mr, i, Kind.Rubber)); m.SetFloat(Rough, .8f); break;
+            }
+        }
 
         /// The vans' paint, black plastic and tyres had no texture at all (flat colour → "plastično"). Their source UVs are unusable
         /// (a third of the triangles have zero UV area, others span hundreds of units), so the untextured submeshes get new UVs:
@@ -181,7 +214,9 @@ namespace Magistrala
             paintN ??= Resources.Load<Texture2D>("Vehicles/Look/paint_detail_n");
             plasticN ??= Resources.Load<Texture2D>("Vehicles/Look/plastic_grain_n");
             tyreN ??= Resources.Load<Texture2D>("Vehicles/Look/tyre_grain_n");
-            if (!paintN || !plasticN || !tyreN) { Debug.LogWarning("[vozlook] detail normal maps missing (Resources/Vehicles/Look)"); return; }
+            fabricN ??= Resources.Load<Texture2D>("Vehicles/Look/fabric_n");
+            leatherN ??= Resources.Load<Texture2D>("Vehicles/Look/leather_n");
+            if (!paintN || !plasticN || !tyreN || !fabricN || !leatherN) { Debug.LogWarning("[vozlook] detail normal maps missing (Resources/Vehicles/Look)"); return; }
             // wheel centres in the root frame (arch grime), ground = lowest wheel bottom
             var wheels = new System.Collections.Generic.List<Vector3>(); float ground = float.MaxValue;
             foreach (var t in root.GetComponentsInChildren<Transform>(true))
@@ -208,7 +243,7 @@ namespace Magistrala
                 {
                     if (kindOf[i] < 0 || locked[i]) continue;
                     var k = (Kind)kindOf[i];
-                    float tile = k == Kind.Paint ? 1f : k == Kind.Plastic ? .2f : .25f;
+                    float tile = KindTile[(int)k];
                     var p = Vector3.Scale(v[i], s3) / tile; var n = nrm[i]; float ax = Mathf.Abs(n.x), ay = Mathf.Abs(n.y), az = Mathf.Abs(n.z);
                     // the tangent: the projection's u axis made perpendicular to the normal – smooth over the surface (tangents from
                     // the box UVs flipped / collapsed where neighbouring vertices pick different faces: dark blotches)
@@ -216,17 +251,21 @@ namespace Magistrala
                     uv[i] = ax >= ay && ax >= az ? new Vector2(p.z, p.y) : ay >= az ? new Vector2(p.x, p.z) : new Vector2(p.x, p.y);
                     var tu = (refU - n * Vector3.Dot(n, refU)).normalized; tan[i] = new Vector4(tu.x, tu.y, tu.z, 1); mineV[i] = true;
                     if (k != Kind.Paint) continue;
-                    // grime: the lowest ~0.6 m of the body and a ring around each wheel, broken up a little along the van
-                    var q = M.MultiplyPoint3x4(v[i]); float h = q.y - ground;
-                    float g = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.35f, .95f, h));
+                    // grime: the lowest ~0.5 m of the body and a ring around each wheel, broken up a little along the van; only on
+                    // faces that do not look up (kombi3: the Mali's bonnet front edge sat in the band – its big triangles smeared
+                    // the brown over the whole bonnet). Multiplied into the baked AO colours (bake_vertex_ao.py), not replacing them.
+                    var q = M.MultiplyPoint3x4(v[i]); float h = q.y - ground; float up = M.MultiplyVector(n).normalized.y;
+                    float g = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.3f, .8f, h));
                     foreach (var w in wheels)
                     {
                         float d = new Vector2(q.y - w.y, q.z - w.z).magnitude; if (Mathf.Abs(q.x - w.x) > .45f) continue;
                         g = Mathf.Max(g, (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.42f, .62f, d))) * .8f);
                     }
                     g *= .8f + .2f * Mathf.Sin(q.z * 2.3f + q.x * 5.1f) * Mathf.Sin(q.z * 7.9f);
+                    g *= 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.25f, .6f, up));
                     g = Mathf.Clamp01(g * P.grime);
-                    col[i] = Color.Lerp(Color.white, new Color(.68f, .64f, .57f), g * .6f);
+                    var c0 = col[i]; var gc = Color.Lerp(Color.white, new Color(.68f, .64f, .57f), g * .6f);
+                    col[i] = new Color(c0.r * gc.r, c0.g * gc.g, c0.b * gc.b, c0.a);
                 }
                 Mesh copy = mesh;
                 if (!owned.Contains(mesh)) { copy = Object.Instantiate(mesh); copy.name = mesh.name; owned.Add(copy); }
@@ -237,11 +276,11 @@ namespace Magistrala
                 foreach (var (sub, k) in kv.Value)
                 {
                     var m = mats[sub]; if (!m || !m.HasProperty(NormTex)) continue;
-                    var tex = k == Kind.Paint ? paintN : k == Kind.Plastic ? plasticN : tyreN;
+                    var tex = KindTex(k);
                     m.SetTexture(NormTex, tex); m.SetFloat(NormUv, 0); m.SetVector(NormSt, new Vector4(1, 1, 0, 0));
                     // (the base layer only: the clearcoat graph's own coat normal input reads the map unpacked wrong – big dark
                     // blotches over the bonnet; the coat stays a smooth mirror over the peel of the base, which reads fine)
-                    m.SetFloat(NormScale, k == Kind.Paint ? P.paintN : k == Kind.Plastic ? .45f : .6f);
+                    m.SetFloat(NormScale, k == Kind.Paint ? P.paintN : KindN[(int)k]);
                 }
             }
             if (nMesh > 0) Debug.Log($"[vozlook] detalj: {nMesh} mreža, {list.Count} materijala");
