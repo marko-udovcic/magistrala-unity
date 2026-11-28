@@ -9,15 +9,18 @@ namespace Magistrala
     {
         public static readonly bool Off = Arg("-vozlook") == "0";
 
-        struct Profile { public float paintRough, coat, coatRough, boxCoat, glassA; public Color glassTint; }
+        // glass (28. 11., Marko: "stakla izgledaju mliječno"): a near-black tint at alpha ~.3 – with the premultiplied blend the
+        // albedo only darkens what is behind, the sky / street comes from the reflection (smoothness ~.97, URP's fresnel).
+        // paintN / grime: the detail normal map's strength on the paint and the dirt at the sills / arches (Detail below)
+        struct Profile { public float paintRough, coat, coatRough, boxCoat, glassA, glassRough, paintN, grime; public Color glassTint; }
         static Profile For(string id) => id switch
         {
-            // Mate's old L3H2 van: the paint has lost its gloss (chalky white, a thin worn coat)
-            "galebl3h2" => new Profile { paintRough = .42f, coat = .08f, coatRough = .32f, boxCoat = .3f, glassA = .22f, glassTint = new Color(.55f, .6f, .6f) },
-            // the firm's van: a clean modern white with a deep coat
-            "sprinter" or "mali" or "l4h1" => new Profile { paintRough = .32f, coat = 1f, coatRough = .04f, boxCoat = .6f, glassA = .3f, glassTint = new Color(.32f, .36f, .38f) },
+            // Mate's old L3H2 van: the paint has lost its gloss (chalky white, a thin worn coat), dings, dirty sills
+            "galebl3h2" => new Profile { paintRough = .4f, coat = .1f, coatRough = .3f, boxCoat = .3f, glassA = .3f, glassRough = .05f, glassTint = new Color(.03f, .034f, .034f), paintN = .8f, grime = 1f },
+            // the firm's van: a clean modern white with a deep coat (smoothness ~.75 under a glossy coat), light road grime
+            "sprinter" or "mali" or "l4h1" => new Profile { paintRough = .25f, coat = .8f, coatRough = .06f, boxCoat = .6f, glassA = .3f, glassRough = .03f, glassTint = new Color(.012f, .016f, .02f), paintN = .5f, grime = .55f },
             // Generic fallback finish for editor previews
-            _ => new Profile { paintRough = .28f, coat = 1f, coatRough = .05f, boxCoat = .55f, glassA = .28f, glassTint = new Color(.35f, .4f, .42f) },
+            _ => new Profile { paintRough = .28f, coat = 1f, coatRough = .05f, boxCoat = .55f, glassA = .3f, glassRough = .03f, glassTint = new Color(.012f, .016f, .02f), paintN = .6f, grime = .5f },
         };
 
         static readonly int BaseColor = Shader.PropertyToID("baseColorFactor"), BaseTex = Shader.PropertyToID("baseColorTexture"),
@@ -33,6 +36,7 @@ namespace Magistrala
             var look = Resources.LoadAll<Material>("Vehicles/Look");
             foreach (var m in look) { if (m.name == "PaintCoat") coatSrc = m; else if (m.name == "PaintCoatOcc") coatOccSrc = m; else if (m.name == "Glass") glassSrc = m; }
             int nPaint = 0, nGlass = 0, nMetal = 0, nPlastic = 0, nLamp = 0;
+            var detail = new System.Collections.Generic.List<(MeshRenderer r, int sub, Kind k)>();
             bool lampReflector = PlayerTruck.Modern(id); // the four vans' headlamps are bulbs in chrome bowls behind a clear lens
             foreach (var r in root.GetComponentsInChildren<Renderer>(true))
             {
@@ -56,6 +60,7 @@ namespace Magistrala
                     {
                         case "paint": case "firm_white_paint": case "galeb_body":
                         {
+                            detail.Add(((MeshRenderer)r, i, Kind.Paint));
                             var src = m.IsKeywordEnabled("_OCCLUSION") ? coatOccSrc : coatSrc;
                             if (!m.shader.name.EndsWith("Clearcoat") && src) { mats[i] = m = Recoat(m, src); changed = true; }
                             m.SetFloat(Rough, P.paintRough); m.SetFloat(Coat, P.coat); m.SetFloat(CoatRough, P.coatRough);
@@ -63,12 +68,13 @@ namespace Magistrala
                             nPaint++; break;
                         }
                         case "box_panel": case "box_panel_w":
+                            detail.Add(((MeshRenderer)r, i, Kind.Paint));
                             m.SetFloat(Coat, P.boxCoat); m.SetFloat(CoatRough, .12f); m.SetFloat(Rough, .38f); nPaint++; break;
                         case "glass": case "Vitre": case "lens_clear":
                             if (glassSrc) { mats[i] = m = Recoat(m, glassSrc); changed = true; }
                             // lamp lens: clear polycarbonate – the reflection only, a near-black albedo (28. 11.: the old milky
                             // white .9 at alpha .12 lit up as a flat white veil over the whole lamp, Marko: "svjetla su loša")
-                            Glass(m, n == "lens_clear" ? .08f : P.glassA, n == "lens_clear" ? new Color(.03f, .032f, .035f) : P.glassTint); nGlass++; break;
+                            Glass(m, n == "lens_clear" ? .08f : P.glassA, n == "lens_clear" ? new Color(.03f, .032f, .035f) : P.glassTint, n == "lens_clear" ? .02f : P.glassRough); nGlass++; break;
                         case "chrome":
                             m.SetFloat(Metal, 1); m.SetFloat(Rough, .06f); nMetal++; break;
                         case "reflector":
@@ -82,16 +88,19 @@ namespace Magistrala
                         case "mirror": case "outside_mirror_glass":
                             m.SetFloat(Metal, 1); m.SetFloat(Rough, .03f); nMetal++; break;
                         case "black_plastic": case "black_trim": case "grille_dark": case "firm_dark_trim": case "chassis":
-                            m.SetFloat(Metal, 0); m.SetFloat(Rough, id == "galebl3h2" ? .7f : .5f);
+                            detail.Add(((MeshRenderer)r, i, Kind.Plastic));
+                            m.SetFloat(Metal, 0); m.SetFloat(Rough, id == "galebl3h2" ? .72f : .6f);
                             if (!m.GetTexture(BaseTex)) m.SetColor(BaseColor, new Color(.035f, .037f, .04f));
                             nPlastic++; break;
                         case "mudflap": case "tn_rubber": case "tyre":
+                            detail.Add(((MeshRenderer)r, i, Kind.Tyre));
                             m.SetFloat(Metal, 0); m.SetFloat(Rough, .85f); nPlastic++; break;
                     }
                 }
                 if (changed) r.materials = mats;
             }
             if (lampReflector) HeadReflectors(root);
+            if (!NoDetail) Detail(root, detail, P);
             ContactShadow(root);
             Debug.Log($"[vozlook] {id}: lak {nPaint}, stakla {nGlass}, metal {nMetal}, plastika {nPlastic}, svjetla {nLamp}");
         }
@@ -125,6 +134,7 @@ namespace Magistrala
         /// lamp internals (reflector bowls, bulbs): late in the transparent range, before the lenses (glass template, 3000)
         const int LampQueue = 2980;
 
+        static readonly string[] BlendKeywords = { "_ALPHAPREMULTIPLY_ON", "_ALPHAMODULATE_ON", "_SURFACE_TYPE_TRANSPARENT", "_ALPHATEST_ON" };
         static readonly string[] BlendState = { "_Surface", "_Blend", "_BlendModePreserveSpecular", "_SrcBlend", "_DstBlend", "_SrcBlendAlpha", "_DstBlendAlpha", "_ZWrite", "_AlphaClip" };
         static Material Recoat(Material m, Material src)
         {
@@ -132,17 +142,111 @@ namespace Magistrala
             c.CopyMatchingPropertiesFromMaterial(m);
             // the template's blend state stays (the glass template: alpha + preserve specular)
             foreach (var p in BlendState) if (src.HasProperty(p)) c.SetFloat(p, src.GetFloat(p));
+            // ... and its blend keywords: CopyMatchingPropertiesFromMaterial also copies the imported material's keywords, and the
+            // glTF glass came without _ALPHAPREMULTIPLY_ON. With the template's One / OneMinusSrcAlpha blend ("preserve specular")
+            // the albedo was then added at full strength instead of × alpha: a grey-white veil over every window (28. 11.:
+            // "stakla mliječna"; the cause of the milky glass on all four vans, lamp lenses too)
+            foreach (var k in BlendKeywords) c.SetKeyword(new LocalKeyword(c.shader, k), src.IsKeywordEnabled(k));
             c.renderQueue = src.renderQueue;
             return c;
         }
 
-        static void Glass(Material m, float a, Color tint)
+        static void Glass(Material m, float a, Color tint, float rough)
         {
             var c = tint; c.a = a;
             // (the template Resources/Vehicles/Look/Glass is alpha blended with "Preserve Specular Lighting": the reflection keeps
-            // its full strength over the low alpha, the albedo is premultiplied)
-            m.SetColor(BaseColor, c); m.SetFloat(Metal, 0); m.SetFloat(Rough, .02f);
+            // its full strength over the low alpha, the albedo is premultiplied – _ALPHAPREMULTIPLY_ON, see Recoat)
+            m.SetColor(BaseColor, c); m.SetFloat(Metal, 0); m.SetFloat(Rough, rough);
         }
+
+        // ------------------------------------------------------------------ detail normals + grime
+        /// -vozdetalj 0: A/B without the detail normal maps / grime
+        public static readonly bool NoDetail = Arg("-vozdetalj") == "0";
+        enum Kind { Paint, Plastic, Tyre }
+        static readonly int NormTex = Shader.PropertyToID("normalTexture"), NormScale = Shader.PropertyToID("normalTexture_scale"),
+            NormUv = Shader.PropertyToID("normalTexture_texCoord"), NormSt = Shader.PropertyToID("normalTexture_ST");
+        static Texture2D paintN, plasticN, tyreN;
+
+        /// The vans' paint, black plastic and tyres had no texture at all (flat colour → "plastično"). Their source UVs are unusable
+        /// (a third of the triangles have zero UV area, others span hundreds of units), so the untextured submeshes get new UVs:
+        /// a box projection in metres (one tile of paint_detail_n = 1 m, plastic grain .2 m, tyre .25 m), and tangents from them.
+        /// The maps are isotropic noise (Tools/vehicles/look/make_detail_normals.py: orange peel + shallow dings, plastic grain,
+        /// rubber), so the projection's direction / seams do not show. Vertex colours (the glTF shaders multiply the base colour
+        /// by them, white elsewhere) darken the paint towards the sills and around the wheel arches: road grime, a soft AO.
+        /// Once at startup, per renderer (all LODs); the meshes are copied (readable glTF meshes only). No extra GPU cost but one
+        /// normal map sample on these materials.
+        static void Detail(Transform root, System.Collections.Generic.List<(MeshRenderer r, int sub, Kind k)> list, Profile P)
+        {
+            if (list.Count == 0) return;
+            paintN ??= Resources.Load<Texture2D>("Vehicles/Look/paint_detail_n");
+            plasticN ??= Resources.Load<Texture2D>("Vehicles/Look/plastic_grain_n");
+            tyreN ??= Resources.Load<Texture2D>("Vehicles/Look/tyre_grain_n");
+            if (!paintN || !plasticN || !tyreN) { Debug.LogWarning("[vozlook] detail normal maps missing (Resources/Vehicles/Look)"); return; }
+            // wheel centres in the root frame (arch grime), ground = lowest wheel bottom
+            var wheels = new System.Collections.Generic.List<Vector3>(); float ground = float.MaxValue;
+            foreach (var t in root.GetComponentsInChildren<Transform>(true))
+                if (t.name.StartsWith("wheel_") && t.name.Length == 7) { var c = root.InverseTransformPoint(t.position); wheels.Add(c); ground = Mathf.Min(ground, c.y - .37f); }
+            if (ground == float.MaxValue) ground = 0;
+            var byRenderer = new System.Collections.Generic.Dictionary<MeshRenderer, System.Collections.Generic.List<(int sub, Kind k)>>();
+            foreach (var (r, sub, k) in list) { if (!byRenderer.TryGetValue(r, out var l)) byRenderer[r] = l = new(); l.Add((sub, k)); }
+            int nMesh = 0;
+            foreach (var kv in byRenderer)
+            {
+                var r = kv.Key; var mf = r.GetComponent<MeshFilter>(); var mesh = mf ? mf.sharedMesh : null;
+                if (!mesh || !mesh.isReadable || mesh.subMeshCount != r.sharedMaterials.Length) continue;
+                var v = mesh.vertices; var nrm = mesh.normals; if (nrm == null || nrm.Length != v.Length) continue;
+                var uv = mesh.uv; if (uv == null || uv.Length != v.Length) uv = new Vector2[v.Length];
+                var col = mesh.colors; bool hadCol = col != null && col.Length == v.Length; if (!hadCol) { col = new Color[v.Length]; for (int i = 0; i < col.Length; i++) col[i] = Color.white; }
+                // vertices any other submesh uses keep their UVs (livery, plates, gauges are textured)
+                var tan = new Vector4[v.Length]; var mineV = new bool[v.Length];
+                var locked = new bool[v.Length]; var kindOf = new int[v.Length]; for (int i = 0; i < kindOf.Length; i++) kindOf[i] = -1;
+                var mine = new System.Collections.Generic.HashSet<int>(); foreach (var (sub, _) in kv.Value) mine.Add(sub);
+                for (int s = 0; s < mesh.subMeshCount; s++) if (!mine.Contains(s)) foreach (var i in mesh.GetTriangles(s)) locked[i] = true;
+                foreach (var (sub, k) in kv.Value) foreach (var i in mesh.GetTriangles(sub)) kindOf[i] = (int)k;
+                var M = root.worldToLocalMatrix * r.transform.localToWorldMatrix; var s3 = r.transform.lossyScale;
+                for (int i = 0; i < v.Length; i++)
+                {
+                    if (kindOf[i] < 0 || locked[i]) continue;
+                    var k = (Kind)kindOf[i];
+                    float tile = k == Kind.Paint ? 1f : k == Kind.Plastic ? .2f : .25f;
+                    var p = Vector3.Scale(v[i], s3) / tile; var n = nrm[i]; float ax = Mathf.Abs(n.x), ay = Mathf.Abs(n.y), az = Mathf.Abs(n.z);
+                    // the tangent: the projection's u axis made perpendicular to the normal – smooth over the surface (tangents from
+                    // the box UVs flipped / collapsed where neighbouring vertices pick different faces: dark blotches)
+                    Vector3 refU = ax >= ay && ax >= az ? Vector3.forward : Vector3.right;
+                    uv[i] = ax >= ay && ax >= az ? new Vector2(p.z, p.y) : ay >= az ? new Vector2(p.x, p.z) : new Vector2(p.x, p.y);
+                    var tu = (refU - n * Vector3.Dot(n, refU)).normalized; tan[i] = new Vector4(tu.x, tu.y, tu.z, 1); mineV[i] = true;
+                    if (k != Kind.Paint) continue;
+                    // grime: the lowest ~0.6 m of the body and a ring around each wheel, broken up a little along the van
+                    var q = M.MultiplyPoint3x4(v[i]); float h = q.y - ground;
+                    float g = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.35f, .95f, h));
+                    foreach (var w in wheels)
+                    {
+                        float d = new Vector2(q.y - w.y, q.z - w.z).magnitude; if (Mathf.Abs(q.x - w.x) > .45f) continue;
+                        g = Mathf.Max(g, (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.42f, .62f, d))) * .8f);
+                    }
+                    g *= .8f + .2f * Mathf.Sin(q.z * 2.3f + q.x * 5.1f) * Mathf.Sin(q.z * 7.9f);
+                    g = Mathf.Clamp01(g * P.grime);
+                    col[i] = Color.Lerp(Color.white, new Color(.68f, .64f, .57f), g * .6f);
+                }
+                Mesh copy = mesh;
+                if (!owned.Contains(mesh)) { copy = Object.Instantiate(mesh); copy.name = mesh.name; owned.Add(copy); }
+                copy.uv = uv; copy.colors = col; copy.RecalculateTangents();
+                var t0 = copy.tangents; for (int i = 0; i < t0.Length; i++) if (mineV[i]) t0[i] = tan[i]; copy.tangents = t0;
+                mf.sharedMesh = copy; nMesh++;
+                var mats = r.sharedMaterials;
+                foreach (var (sub, k) in kv.Value)
+                {
+                    var m = mats[sub]; if (!m || !m.HasProperty(NormTex)) continue;
+                    var tex = k == Kind.Paint ? paintN : k == Kind.Plastic ? plasticN : tyreN;
+                    m.SetTexture(NormTex, tex); m.SetFloat(NormUv, 0); m.SetVector(NormSt, new Vector4(1, 1, 0, 0));
+                    // (the base layer only: the clearcoat graph's own coat normal input reads the map unpacked wrong – big dark
+                    // blotches over the bonnet; the coat stays a smooth mirror over the peel of the base, which reads fine)
+                    m.SetFloat(NormScale, k == Kind.Paint ? P.paintN : k == Kind.Plastic ? .45f : .6f);
+                }
+            }
+            if (nMesh > 0) Debug.Log($"[vozlook] detalj: {nMesh} mreža, {list.Count} materijala");
+        }
+        static readonly System.Collections.Generic.HashSet<Mesh> owned = new();
 
         // ------------------------------------------------------------------ headlamp reflectors
         /// The vans' Lamp_Reflector submesh holds every lamp's chrome (head, tail, mirror indicators). The bowls around the head
@@ -172,7 +276,7 @@ namespace Magistrala
                     var dst = hb.Contains(c) ? front : keep; dst.Add(tri[t]); dst.Add(tri[t + 1]); dst.Add(tri[t + 2]);
                 }
                 if (front.Count == 0) continue;
-                var copy = Object.Instantiate(mesh); copy.name = mesh.name;
+                var copy = Object.Instantiate(mesh); copy.name = mesh.name; owned.Add(copy);
                 copy.subMeshCount = mesh.subMeshCount + 1;
                 copy.SetTriangles(keep, refl, true); copy.SetTriangles(front, mesh.subMeshCount, true);
                 mf.sharedMesh = copy;
