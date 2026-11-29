@@ -175,6 +175,7 @@ namespace Magistrala.EditorTools
             // the carriageways (the orthophoto shift must not push a footprint onto one) and the footprints for the yards
             Yards.Begin(models, rects);
             OrthoRoofs.Reset(); MapillaryFacades.Reset(); HouseBuilder.nOrthoPitched = HouseBuilder.nOrthoFlat = HouseBuilder.nOrthoTiledFlat = HouseBuilder.nSolar = HouseBuilder.nSolarPanels = 0;
+            KatastarZgrade.Reset(); int nKatMoved = 0, nKatAdded = 0, nKatRoad = 0;
             int nPaket = 0, nShifted = 0, nShiftRoad = 0, nAdded = 0, nOrtho = 0, nShapeSkipped = 0, nShapeCapped = 0;
             // 1. every footprint (and the annex splits), with its heights; then the houses only the orthophoto shows
             var B = new List<Bld>(); int n = 0, skipped = 0, nAnnex = 0, nCastle = 0;
@@ -195,7 +196,14 @@ namespace Magistrala.EditorTools
                         if (P.Count < 3) continue;
                         double ox = 0, oz = 0; foreach (var p in P) { ox += p.x; oz += p.z; } ox /= P.Count; oz /= P.Count;
                         var rec = OrthoRoofs.Get(tx, tz, bi0, ox, oz); var mly = MapillaryFacades.Get(tx, tz, bi0, ox, oz);
-                        if (rec != null && (rec.shx != 0 || rec.shz != 0))
+                        var kmove = KatastarZgrade.ShiftOf($"{tx}_{tz}:{bi0}", ox, oz);
+                        if (kmove != null)
+                        {
+                            // ortofix: onto the cadastre position the photo confirms (KatastarZgrade.cs; checked off roads there)
+                            for (int i = 0; i < P.Count; i++) P[i] = new Vector2d(P[i].x + kmove.dx, P[i].z + kmove.dz);
+                            nKatMoved++;
+                        }
+                        else if (rec != null && (rec.shx != 0 || rec.shz != 0))
                         {
                             // OSM footprints of a zone that sits consistently off the roofs (audit): moved, unless that brings
                             // a corner nearer a carriageway than 0.5 m (or nearer than it already was)
@@ -214,6 +222,16 @@ namespace Magistrala.EditorTools
                 if (road) { skipped++; continue; }
                 var b = new Dictionary<string, object> { { "kind", "house" }, { "h", a.h } };
                 feed.Add((a.P, b, new OrthoRoofs.Rec { decide = 1, cls = 1, hasRoof = true, roof = a.roof }, null, null)); nAdded++;
+                Yards.AddFoot(a.P);
+            }
+            // ortofix: the cadastre buildings the game lacked and the orthophoto shows (KatastarZgrade.cs), off the carriageways
+            foreach (var a in KatastarZgrade.Adds())
+            {
+                bool road = false; foreach (var p in a.P) if (Yards.Clear(p.x, p.z).clear < .8) { road = true; break; }
+                if (road) { skipped++; nKatRoad++; continue; }
+                var b = new Dictionary<string, object> { { "kind", a.kind }, { "h", a.h }, { "hSrc", "katastar" } };
+                if (a.facade != null) KatastarZgrade.nFacade++;
+                feed.Add((a.P, b, KatastarZgrade.Roof(a), a.facade, null)); nKatAdded++;
                 Yards.AddFoot(a.P);
             }
             {
@@ -486,6 +504,7 @@ namespace Magistrala.EditorTools
             UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(root.scene);
             Debug.Log($"[Magistrala] tile buildings: {n} ({skipped} cleared, {nCastle} under castles, shape filter {nShapeSkipped} skipped / {nShapeCapped} capped, {nAnnex} annexes, showcase {nShow} ({nDetailed} detailed), main-style {nLegacy} detailed, {nBoxes} boxes, {nYards} yards, {nPaved} paved fronts, facades behind a neighbour {nHidden / 5} hidden, {nBlind / 5} blind), {ci} cells + {hi} chunks");
             Debug.Log($"[Magistrala] orthophoto roofs ({OrthoRoofs.PATH}): {nOrtho} footprints with a record, pitched {HouseBuilder.nOrthoPitched} + tiled slab {HouseBuilder.nOrthoTiledFlat}, flat {HouseBuilder.nOrthoFlat}, solar on {HouseBuilder.nSolar} roofs ({HouseBuilder.nSolarPanels} modules), Mapillary facades {MapillaryFacades.nApplied} ({MapillaryFacades.PATH}), OSM shifted {nShifted} ({nShiftRoad} kept: carriageway), added {nAdded}");
+            Debug.Log($"[Magistrala] ortofix ({KatastarZgrade.PATH}): cadastre buildings added {nKatAdded} ({nKatRoad} skipped: carriageway), moved onto the cadastre {nKatMoved}; measured roofs {KatastarZgrade.nRoof}, neighbour facades {KatastarZgrade.nFacade}");
             Yards.WriteSpots();
             Debug.Log($"[zivice] {HedgeShell.Count} leaf modules placed; " + HedgeShell.Save());
             Frontage.Diagnose(Frontage.On ? "after (frontage on)" : "before (frontage off)");

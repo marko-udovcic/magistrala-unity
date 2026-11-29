@@ -352,12 +352,14 @@ namespace Magistrala.EditorTools
                         if (P[0].x == P[P.Count - 1].x && P[0].z == P[P.Count - 1].z) P.RemoveAt(P.Count - 1);
                         if (P.Count < 3) continue;
                         double ox = 0, oz = 0; foreach (var p in P) { ox += p.x; oz += p.z; } ox /= P.Count; oz /= P.Count;
-                        var rec = OrthoRoofs.Get(tx, tz, bi, ox, oz);
-                        if (rec != null && (rec.shx != 0 || rec.shz != 0)) for (int i = 0; i < P.Count; i++) P[i] = new BuildingsFromTiles.Vector2d(P[i].x + rec.shx, P[i].z + rec.shz);
+                        var rec = OrthoRoofs.Get(tx, tz, bi, ox, oz); var kmove = KatastarZgrade.ShiftOf($"{tx}_{tz}:{bi}", ox, oz);
+                        if (kmove != null) for (int i = 0; i < P.Count; i++) P[i] = new BuildingsFromTiles.Vector2d(P[i].x + kmove.dx, P[i].z + kmove.dz);
+                        else if (rec != null && (rec.shx != 0 || rec.shz != 0)) for (int i = 0; i < P.Count; i++) P[i] = new BuildingsFromTiles.Vector2d(P[i].x + rec.shx, P[i].z + rec.shz);
                         feed.Add((P, BuildingFloors.Height($"{tx}_{tz}:{bi}", bo, MiniJson.D(MiniJson.G(bo, "h") ?? 7.0), out _, out _)));
                     }
                 }
             foreach (var m in OrthoRoofs.Missing()) feed.Add((m.P, m.h));
+            foreach (var a in KatastarZgrade.Adds()) feed.Add((a.P, a.h));   // ortofix (KatastarZgrade.cs)
             foreach (var (P, fh) in feed)
             {
                 double cx = 0, cz = 0; foreach (var p in P) { cx += p.x; cz += p.z; } cx /= P.Count; cz /= P.Count;

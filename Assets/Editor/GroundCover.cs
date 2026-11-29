@@ -24,6 +24,9 @@ namespace Magistrala.EditorTools
         public const string PATH = "Assets/Editor/tlo-kastela.json";
         const string OUT = WorldBuilder.GEN + "/Tlo";
         public const double FLAT = 2.5, BLEND = 8;
+        public const string ORTO_PATH = "Assets/Editor/tlo-orto.json";
+        /// false: without the ortofix yards (A/B)
+        public static bool OrtoOn = true;
 
         public class Pitch
         {
@@ -80,6 +83,11 @@ namespace Magistrala.EditorTools
             pitches = ps;
             surf = new List<Surf>();
             foreach (var o in MiniJson.L(j["surf"])) { var d = MiniJson.O(o); surf.Add(new Surf { k = (string)d["k"], v = Arr(d["v"]), t = MiniJson.L(d["t"]).Select(x => (int)MiniJson.D(x)).ToArray() }); }
+            // ortofix (29. 11.): the paved yards / car parks the DOF 2025./26. orthophoto shows where the game had bare ground
+            // (Tools/orto/ortofix.py -> tlo-orto.json, kinds orto-asfalt / orto-beton; same draping, same drops, in Hard())
+            if (OrtoOn && File.Exists(ORTO_PATH))
+                foreach (var o in MiniJson.L(MiniJson.O(MiniJson.Parse(File.ReadAllText(ORTO_PATH)))["surf"]))
+                { var d = MiniJson.O(o); surf.Add(new Surf { k = (string)d["k"], v = Arr(d["v"]), t = MiniJson.L(d["t"]).Select(x => (int)MiniJson.D(x)).ToArray() }); }
             Parks.Clear();
             foreach (var o in MiniJson.L(j["parks"])) { var d = MiniJson.O(o); Parks.Add(((string)d["id"], (string)d["name"] ?? "", Arr(d["ring"]))); }
             Cars = MiniJson.L(j["cars"]).Select(Arr).ToList();
@@ -342,10 +350,11 @@ namespace Magistrala.EditorTools
         {
             foreach (var s in surf)
             {
-                Material m = s.k == "parking" ? asphalt : s.k == "paint" ? paint : s.k == "pool" ? water : s.k == "rubber" ? rubber : s.k == "tartan" ? tartan
+                Material m = s.k == "parking" || s.k == "orto-asfalt" ? asphalt : s.k == "orto-beton" ? courtGrey : s.k == "paint" ? paint : s.k == "pool" ? water : s.k == "rubber" ? rubber : s.k == "tartan" ? tartan
                     : s.k == "clay" ? clay : s.k == "court" ? Court(new Color(.36f, .5f, .4f)) : s.k == "turf" ? turf : null;
                 if (m == null) continue;
-                float lift = s.k == "paint" ? .075f : s.k == "pool" ? .03f : .055f;
+                // (the ortofix yards a little lower: where one meets a ground-build surface the older one wins, no z-fight)
+                float lift = s.k == "paint" ? .075f : s.k == "pool" ? .03f : s.k.StartsWith("orto-") ? .045f : .055f;
                 int nv = s.v.Length / 2; var ys = new float[nv]; var ok = new bool[nv];
                 for (int i = 0; i < nv; i++) { ys[i] = GroundY(s.v[2 * i], s.v[2 * i + 1], out bool bl); ok[i] = !bl && !float.IsNaN(ys[i]); }
                 if (s.k == "pool") { float lo = float.MaxValue; for (int i = 0; i < nv; i++) if (ok[i]) lo = Math.Min(lo, ys[i]); for (int i = 0; i < nv; i++) ys[i] = lo; }
