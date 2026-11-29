@@ -113,10 +113,11 @@ namespace Magistrala.Audio.Radio
                 bool found = false;
                 for (int i = 0; i < entries.Count; i++)
                     if (entries[i].Name.Equals(startStation, StringComparison.OrdinalIgnoreCase)) { selected = i; found = true; break; }
-                if (!found) { Power = false; Say("Stanica nije pronađena (-radio stanica=…)"); }
+                if (!found) { Power = false; Say("Stanica nije pronađena (-radio stanica=…)"); Debug.LogWarning("[radio] -radio stanica=" + startStation + ": not in the list (" + StationsFile + ")"); }
                 startStation = null;
             }
             initialized = true;
+            Debug.Log($"[radio] list: {catalog.Stations.Count} stations, {catalog.Music.Count} local files, {gameTracks.Length} game tracks; power {(Power ? "on" : "off")}" + (catalog.Notice.Length > 0 ? " · " + catalog.Notice : ""));
             if (Power) Select(selected);
             else if (catalog.Notice.Length > 0) Say(catalog.Notice);
         }
@@ -227,6 +228,7 @@ namespace Magistrala.Audio.Radio
             if (entry.Internet || Path.GetExtension(entry.Location).Equals(".mp3", StringComparison.OrdinalIgnoreCase))
             {
                 pendingIndex = index; pending = new RadioSession(entry.Location, !entry.Internet);
+                Debug.Log("[radio] start " + entry.Name + (preservePlayback ? " (reconnect)" : ""));
                 Buffering = true; Say(preservePlayback && activeIndex >= 0 ? "Lokalna glazba · ponovno spajanje…" : "Spajanje / međuspremnik…");
             }
             else localRoutine = StartCoroutine(LoadLocal(index));
@@ -256,7 +258,7 @@ namespace Magistrala.Audio.Radio
             if (pending == null) return;
             if (pending.Unavailable)
             {
-                entries[pendingIndex].Unavailable = true;
+                entries[pendingIndex].Unavailable = true; Debug.LogWarning("[radio] " + entries[pendingIndex].Name + ": decoder unavailable, next station");
                 CancelPending(); Step(1); return;
             }
             if (pending.Failed || now - startedAt > 20f)
@@ -272,6 +274,7 @@ namespace Magistrala.Audio.Radio
             StopPlayback(); active = pending; activeIndex = pendingIndex; pending = null; pendingIndex = -1;
             ownedClip = AudioClip.Create("Radio PCM", active.SampleRate * 2, active.Channels, active.SampleRate, true, buffer.Read);
             source.clip = ownedClip; source.loop = true; source.Play(); underruns = buffer.Underruns;
+            Debug.Log($"[radio] playing {entries[activeIndex].Name}: {active.SampleRate} Hz, {active.Channels} ch");
             playedSeconds = 0; lastDsp = AudioSettings.dspTime;
             badLocals = 0; Buffering = false;
             // Reset backoff after a stable 30 seconds, not immediately on a flapping connection.
@@ -323,6 +326,7 @@ namespace Magistrala.Audio.Radio
         {
             retries = Math.Min(retries + 1, 6);
             retryAt = now + Mathf.Min(60, Mathf.Pow(2, retries));
+            Debug.Log($"[radio] {StationName}: no signal, retry {retries} in {retryAt - now:F0} s");
             Buffering = false; Say("Nema signala · pokušavam ponovno");
             if (activeIndex < 0 && pending == null && localRoutine == null) NextLocal(-1);
         }

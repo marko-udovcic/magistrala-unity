@@ -1220,7 +1220,11 @@ namespace Magistrala.Traffic
         {
             if (data == null) return;
             var t0 = System.Diagnostics.Stopwatch.GetTimestamp();
-            float dt = Mathf.Min(Time.deltaTime, .05f);
+            // (29. 11.) the whole frame in ≤ 50 ms substeps — it was clamped to 50 ms: every slower frame (tree/cell spikes, 26 fps on the
+            // Kambelovac bridge) silently lost car time, so the cars drove slower than their own v while the truck's physics (fixed step)
+            // kept real time; the autopilot, following at the car's reported v, closed in and rammed a kinematic car at 67 km/h
+            float frameDt = Time.deltaTime; int sub = Mathf.Clamp(Mathf.CeilToInt(frameDt / .05f), 1, 8);
+            float dt = Mathf.Min(frameDt / sub, .05f);
             clock += Time.deltaTime;
             if (!preset) preset = FindFirstObjectByType<LightPreset>();
             headlights = (preset && preset.Golden) || WeatherSystem.Raining; // low-beam lenses lit at sunset (G) and in rain (V)
@@ -1231,7 +1235,7 @@ namespace Magistrala.Traffic
             ProjectPlayer();
             RefreshSides();
             sideGroundBudget = 6; // at most one query per side car, normally 5 Hz (main traffic uses baked laneY)
-            if (dt > 0) { Step(dt); StepSides(dt); }
+            if (dt > 0) for (int k = 0; k < sub; k++) { Step(dt); StepSides(dt); }
             Despawn();
             if (!warm && Time.frameCount > 3) { SpawnBuses(true); for (int k = 0; k < 400 && cars.Count < MainSpawnBudget; k++) TrySpawn(true); warm = true; }
             else { if (!TrySideSpawn()) for (int k = 0; k < 4 && cars.Count < MainSpawnBudget; k++) if (TrySpawn(false)) break; SpawnBuses(false); }

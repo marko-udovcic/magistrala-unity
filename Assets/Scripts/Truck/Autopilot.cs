@@ -119,7 +119,8 @@ namespace Magistrala
             {
                 Gap = gap;
                 float room = gap - 7 - v * 1.6f;
-                vt = Mathf.Min(vt, Mathf.Sqrt(Mathf.Max(0, lv * lv + 2 * 3f * Mathf.Max(0, gap - 7))), lv + Mathf.Max(0, room) * .5f);
+                // (29. 11.) closer than the wanted gap: drop below the leader's speed (room < 0) — matching its v only kept a too-short gap
+                vt = Mathf.Min(vt, Mathf.Sqrt(Mathf.Max(0, lv * lv + 2 * 3f * Mathf.Max(0, gap - 7))), Mathf.Max(0, lv + room * (room > 0 ? .5f : .25f)));
                 if (light == 2 || (light == 1 && v * v / (2 * 3f) < stopD - 2))
                     vt = Mathf.Min(vt, stopD < 2.5f ? 0 : Mathf.Sqrt(2 * 2.2f * Mathf.Max(0, stopD - 2.5f)));
             }

@@ -24,7 +24,7 @@ Use direct HTTP(S) **MP3 and ADTS AAC/AAC+** streams on a worker, feeding the bo
 | 10 | HKR | MP3 |
 | 11 | Antena Zagreb | AAC, 96 kbps |
 
-Radio Kaštela's dead radio.co endpoint and Radio Kampus (401) are omitted. Existing user lists replace the seed: back up and edit `Application.persistentDataPath/radio-stations.json`, or remove it to reseed on the next launch; Ctrl+F6 reloads an edited list but does not overwrite it.
+Radio Kaštela's dead radio.co endpoint and Radio Kampus (401) are omitted. Existing user lists replace the seed: back up and edit `Application.persistentDataPath/radio-stations.json`, or remove it to reseed on the next launch; Ctrl+F6 reloads an edited list but does not overwrite it. The shipped list carries a `"seed"` version (now 2): a user list with an older seed is upgraded once on load (missing built-in stations appended by URL, same-URL entries take the shipped name/enabled state, the player's own stations kept, old file saved as `radio-stations.json.bak`). This fixed AAC stations never playing for lists seeded by the MP3-only radio (Radio Dalmacija disabled as "AAC - nije podržan", the other stations missing, `-radio stanica=…` not found). The radio logs one `[radio]` line per list load, station start, codec/format, playback start, failure/retry.
 
 Listeners connect directly to the broadcaster; the game keeps a short volatile PCM buffer. No recording, proxy, bundled songs, advertisement replacement, or authentication bypass is implemented. The enabled testing list does not establish release permission.
 
