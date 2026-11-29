@@ -90,3 +90,11 @@ New draw calls in the cab: cover glass 1, needles 2 (fuel, temp), lamp overlays 
 
 `make_cab_albedo.py` → `Resources/Vehicles/Look/fabric_a.png`: the seat cloth's weave in colour (melange threads, slubs), same box
 UVs and tile as fabric_n (VehicleLook.Detail).
+
+
+## 5. Rear lamp material diagnosis (29. 11. 2026)
+
+See [kombiji-straznja-svjetla.md](kombiji-straznja-svjetla.md) for the per-van source-geometry audit, runtime correction, counts,
+proof status and Unity verification. Shipping GLBs are unchanged: the rear cover/bulb material separation runs at spawn after
+Detail and before TruckLights collects `L_*`. `-vozrear 0` selects the previous rear-material path for an isolated comparison.
+The generated 256² `rear_lens_n/e` maps are original CC0 work. The vertex AO bake remains the last GLB pipeline step.
