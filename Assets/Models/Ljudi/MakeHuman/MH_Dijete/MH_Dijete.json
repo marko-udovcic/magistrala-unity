@@ -1,0 +1,145 @@
+{
+ "name": "MH_Dijete",
+ "tris": 19996,
+ "materials": [
+  {
+   "albedo": "MH_Dijete_skin.jpg",
+   "alpha": false,
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "fabric": "",
+   "fabricTile": 6.0,
+   "key": "skin",
+   "kind": "skin",
+   "normal": "MH_Dijete_skin_normal.jpg",
+   "smooth": 0.35,
+   "twoSided": false,
+   "material": "MH_Dijete_skin"
+  },
+  {
+   "albedo": "MH_Dijete_brows.png",
+   "alpha": true,
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "fabric": "",
+   "fabricTile": 6.0,
+   "key": "brows",
+   "kind": "card",
+   "normal": null,
+   "smooth": 0.12,
+   "twoSided": true,
+   "material": "MH_Dijete_brows"
+  },
+  {
+   "albedo": "MH_Dijete_lashes.png",
+   "alpha": true,
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "fabric": "",
+   "fabricTile": 6.0,
+   "key": "lashes",
+   "kind": "card",
+   "normal": null,
+   "smooth": 0.12,
+   "twoSided": true,
+   "material": "MH_Dijete_lashes"
+  },
+  {
+   "albedo": "MH_Dijete_eyes.png",
+   "alpha": true,
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "fabric": "",
+   "fabricTile": 6.0,
+   "key": "eyes",
+   "kind": "eyes",
+   "normal": null,
+   "smooth": 0.8,
+   "twoSided": false,
+   "material": "MH_Dijete_eyes"
+  },
+  {
+   "albedo": "MH_Dijete_traperice.jpg",
+   "alpha": false,
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "fabric": "denim_fabric",
+   "fabricTile": 12.0,
+   "key": "traperice",
+   "kind": "cloth",
+   "normal": "MH_Dijete_traperice_normal.jpg",
+   "smooth": 0.12,
+   "twoSided": true,
+   "material": "MH_Dijete_traperice"
+  },
+  {
+   "albedo": "MH_Dijete_tenisice.jpg",
+   "alpha": false,
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "fabric": "",
+   "fabricTile": 6.0,
+   "key": "tenisice",
+   "kind": "cloth",
+   "normal": null,
+   "smooth": 0.12,
+   "twoSided": false,
+   "material": "MH_Dijete_tenisice"
+  },
+  {
+   "albedo": "MH_Dijete_hair.png",
+   "alpha": true,
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "fabric": "",
+   "fabricTile": 6.0,
+   "key": "hair",
+   "kind": "hair",
+   "normal": null,
+   "smooth": 0.3,
+   "twoSided": true,
+   "material": "MH_Dijete_hair"
+  },
+  {
+   "albedo": "MH_Dijete_dzemper.jpg",
+   "alpha": false,
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "fabric": "knitted_fleece",
+   "fabricTile": 8.0,
+   "key": "dzemper",
+   "kind": "cloth",
+   "normal": null,
+   "smooth": 0.12,
+   "twoSided": false,
+   "material": "MH_Dijete_dzemper"
+  }
+ ],
+ "height": 1.3609821796417236,
+ "role": "dijete",
+ "female": false
+}

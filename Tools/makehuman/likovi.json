@@ -1,0 +1,523 @@
+{
+ "_opis": "6 likova (Marko odobrio): proljetna odjeća, lokalni dalmatinski izgled. Dob MakeHuman: 0 = 1 god, 0.5 = 25, 1 = 90 (linearno između). Boje sRGB. Koža: skin_recolor.target = srednji albedo kože (sRGB, izmjereno: stvarna svijetla mediteranska koža ~35 % zasićenja). Tkanina: fabric = CC0 Poly Haven detalj (Assets/Models/Ljudi/Tkanine), fabricTile = ponavljanje po UV.",
+ "likovi": [
+  {
+   "name": "MH_Nono",
+   "role": "nono",
+   "tris": 20000,
+   "phenotype": {
+    "gender": 1.0,
+    "age": 0.885,
+    "weight": 0.58,
+    "muscle": 0.42,
+    "height": 0.42,
+    "proportions": 0.5,
+    "race": {
+     "caucasian": 0.9,
+     "african": 0.0,
+     "asian": 0.1
+    }
+   },
+   "skin": "old_caucasian_male/old_caucasian_male.mhmat",
+   "skin_recolor": {
+    "target": [
+     0.7,
+     0.53,
+     0.44
+    ]
+   },
+   "hair": "short02/short02.mhclo",
+   "hair_material": "short02/bogdan666_short_02_gray/bogdan666_short_02_gray.mhmat",
+   "hair_recolor": {
+    "color": [
+     0.66,
+     0.65,
+     0.63
+    ],
+    "detail": 1.1
+   },
+   "eyebrows": "eyebrow010/eyebrow010.mhclo",
+   "clothes": [
+    {
+     "mhclo": "elvs_male_shirt_untucked_bd1/elvs_male_shirt_untucked_bd1.mhclo",
+     "key": "kosulja",
+     "recolor": {
+      "color": [
+       0.72,
+       0.74,
+       0.7
+      ],
+      "detail": 0.9
+     },
+     "fabric": "stretch_poplin",
+     "fabricTile": 8
+    },
+    {
+     "mhclo": "toigo_wool_pants/toigo_wool_pants.mhclo",
+     "key": "hlace",
+     "recolor": {
+      "color": [
+       0.3,
+       0.28,
+       0.25
+      ],
+      "detail": 0.9
+     },
+     "fabric": "caban",
+     "fabricTile": 8
+    },
+    {
+     "mhclo": "elvs_male_flat_cap1/elvs_male_flat_cap1.mhclo",
+     "key": "kapa",
+     "recolor": {
+      "color": [
+       0.27,
+       0.25,
+       0.22
+      ],
+      "detail": 1.0
+     },
+     "fabric": "caban",
+     "fabricTile": 6
+    },
+    {
+     "mhclo": "shoes04/shoes04.mhclo",
+     "key": "cipele"
+    }
+   ],
+   "vest": {
+    "from": "kosulja",
+    "color": [
+     0.2,
+     0.19,
+     0.18
+    ],
+    "offset": 0.01,
+    "fabric": "knitted_fleece"
+   }
+  },
+  {
+   "name": "MH_Baba",
+   "role": "baba",
+   "tris": 22000,
+   "phenotype": {
+    "gender": 0.0,
+    "age": 0.87,
+    "weight": 0.66,
+    "muscle": 0.35,
+    "height": 0.3,
+    "proportions": 0.5,
+    "cupsize": 0.55,
+    "firmness": 0.3,
+    "race": {
+     "caucasian": 0.9,
+     "african": 0.0,
+     "asian": 0.1
+    }
+   },
+   "skin": "old_caucasian_female/old_caucasian_female.mhmat",
+   "hair": "rehmanpolanski_hair_bun_brown/rehmanpolanski_hair_bun_brown.mhclo",
+   "hair_recolor": {
+    "color": [
+     0.62,
+     0.61,
+     0.6
+    ],
+    "detail": 1.2
+   },
+   "clothes": [
+    {
+     "mhclo": "janexx_old_female_sweater/janexx_old_female_sweater.mhclo",
+     "key": "dzemper",
+     "recolor": {
+      "color": [
+       0.2,
+       0.2,
+       0.23
+      ],
+      "detail": 1.0
+     },
+     "fabric": "knitted_fleece",
+     "fabricTile": 8
+    },
+    {
+     "mhclo": "toigo_long_full_skirt/toigo_long_full_skirt.mhclo",
+     "key": "suknja",
+     "recolor": {
+      "color": [
+       0.15,
+       0.15,
+       0.17
+      ],
+      "detail": 0.6,
+      "clamp": [
+       0.8,
+       1.2
+      ]
+     },
+     "fabric": "caban",
+     "fabricTile": 8
+    },
+    {
+     "mhclo": "shoes03/shoes03.mhclo",
+     "key": "cipele"
+    },
+    {
+     "mhclo": "punkduck_handbag01/punkduck_handbag01.mhclo",
+     "key": "borsa",
+     "recolor": {
+      "color": [
+       0.2,
+       0.14,
+       0.1
+      ],
+      "detail": 0.6
+     }
+    }
+   ],
+   "skin_recolor": {
+    "target": [
+     0.74,
+     0.58,
+     0.5
+    ]
+   }
+  },
+  {
+   "name": "MH_Ribar",
+   "role": "ribar",
+   "tris": 22000,
+   "phenotype": {
+    "gender": 1.0,
+    "age": 0.77,
+    "weight": 0.55,
+    "muscle": 0.62,
+    "height": 0.5,
+    "proportions": 0.5,
+    "race": {
+     "caucasian": 0.9,
+     "african": 0.0,
+     "asian": 0.1
+    }
+   },
+   "skin": "middleage_caucasian_male/middleage_caucasian_male.mhmat",
+   "skin_recolor": {
+    "target": [
+     0.64,
+     0.47,
+     0.37
+    ]
+   },
+   "hair": "",
+   "clothes": [
+    {
+     "mhclo": "male_casualsuit05/male_casualsuit05.mhclo",
+     "key": "jakna",
+     "fabric": "caban",
+     "fabricTile": 8
+    },
+    {
+     "mhclo": "mindfront_knitted_hat_01/mindfront_knitted_hat_01.mhclo",
+     "key": "kapa",
+     "recolor": {
+      "color": [
+       0.12,
+       0.15,
+       0.24
+      ],
+      "detail": 0.8,
+      "clamp": [
+       0.75,
+       1.2
+      ]
+     },
+     "fabric": "knitted_fleece",
+     "fabricTile": 6
+    },
+    {
+     "mhclo": "wdg_scruffy_beard/wdg_scruffy_beard.mhclo",
+     "key": "brada",
+     "recolor": {
+      "color": [
+       0.42,
+       0.4,
+       0.38
+      ],
+      "detail": 0.8
+     },
+     "alpha": true
+    },
+    {
+     "mhclo": "toigo_ankle_boots_male/toigo_ankle_boots_male.mhclo",
+     "key": "cizme"
+    }
+   ],
+   "_kosa": "bez kose: short04 je probijala kapu (dorada 27.11.)"
+  },
+  {
+   "name": "MH_Mama",
+   "role": "mama",
+   "tris": 22000,
+   "phenotype": {
+    "gender": 0.0,
+    "age": 0.577,
+    "weight": 0.45,
+    "muscle": 0.45,
+    "height": 0.62,
+    "proportions": 0.55,
+    "cupsize": 0.5,
+    "firmness": 0.5,
+    "race": {
+     "caucasian": 0.9,
+     "african": 0.0,
+     "asian": 0.1
+    }
+   },
+   "skin": "young_caucasian_female/young_caucasian_female.mhmat",
+   "hair": "ponytail01/ponytail01.mhclo",
+   "hair_material": "ponytail01/dariush086_ponytail01_brown/dariush086_ponytail01_brown.mhmat",
+   "clothes": [
+    {
+     "mhclo": "toigo_basic_tucked_t-shirt/toigo_basic_tucked_t-shirt.mhclo",
+     "key": "majica",
+     "recolor": {
+      "color": [
+       0.85,
+       0.84,
+       0.8
+      ],
+      "detail": 0.8
+     },
+     "fabric": "cotton_jersey",
+     "fabricTile": 8
+    },
+    {
+     "mhclo": "punkduck_female_tight_jeans/punkduck_female_tight_jeans.mhclo",
+     "key": "traperice",
+     "fabric": "denim_fabric",
+     "fabricTile": 12
+    },
+    {
+     "mhclo": "mindfront_cardigan_long_open_front/mindfront_cardigan_long_open_front.mhclo",
+     "key": "jakna",
+     "recolor": {
+      "color": [
+       0.7,
+       0.62,
+       0.48
+      ],
+      "detail": 0.9
+     },
+     "push": 0.006,
+     "fabric": "knitted_fleece",
+     "fabricTile": 8
+    },
+    {
+     "mhclo": "punkduck_comfortable_sneakers/punkduck_comfortable_sneakers.mhclo",
+     "key": "tenisice"
+    }
+   ],
+   "hair_recolor": {
+    "color": [
+     0.22,
+     0.15,
+     0.1
+    ],
+    "detail": 1.1
+   },
+   "skin_recolor": {
+    "target": [
+     0.76,
+     0.59,
+     0.5
+    ]
+   }
+  },
+  {
+   "name": "MH_Dijete",
+   "role": "dijete",
+   "tris": 20000,
+   "phenotype": {
+    "gender": 1.0,
+    "age": 0.104,
+    "weight": 0.5,
+    "muscle": 0.5,
+    "height": 0.85,
+    "proportions": 0.5,
+    "race": {
+     "caucasian": 0.9,
+     "african": 0.0,
+     "asian": 0.1
+    }
+   },
+   "skin": "young_caucasian_male/young_caucasian_male.mhmat",
+   "hair": "short02/short02.mhclo",
+   "hair_material": "short02/bogdan666_short_02_brown/bogdan666_short_02_brown.mhmat",
+   "clothes": [
+    {
+     "mhclo": "toigo_fisherman_sweater/toigo_fisherman_sweater.mhclo",
+     "key": "dzemper",
+     "recolor": {
+      "color": [
+       0.72,
+       0.18,
+       0.14
+      ],
+      "detail": 0.9
+     },
+     "fabric": "knitted_fleece",
+     "fabricTile": 8
+    },
+    {
+     "mhclo": "punkduck_male_classic_jeans/punkduck_male_classic_jeans.mhclo",
+     "key": "traperice",
+     "fabric": "denim_fabric",
+     "fabricTile": 12
+    },
+    {
+     "mhclo": "shoes06/shoes06.mhclo",
+     "key": "tenisice"
+    }
+   ],
+   "skin_recolor": {
+    "target": [
+     0.78,
+     0.61,
+     0.52
+    ]
+   }
+  },
+  {
+   "name": "MH_Mladi",
+   "role": "mladi",
+   "tris": 22000,
+   "phenotype": {
+    "gender": 1.0,
+    "age": 0.396,
+    "weight": 0.45,
+    "muscle": 0.55,
+    "height": 0.78,
+    "proportions": 0.5,
+    "race": {
+     "caucasian": 0.9,
+     "african": 0.0,
+     "asian": 0.1
+    }
+   },
+   "skin": "young_caucasian_male2/young_caucasian_male2.mhmat",
+   "hair": "culturalibre_hair_02/culturalibre_hair_02.mhclo",
+   "clothes": [
+    {
+     "mhclo": "elvs_hooded_sweat_jacket1/elvs_hooded_sweat_jacket1.mhclo",
+     "key": "hoodica",
+     "maxTris": 7000,
+     "recolor": {
+      "color": [
+       0.2,
+       0.23,
+       0.28
+      ],
+      "detail": 1.0
+     },
+     "fabric": "cotton_jersey",
+     "fabricTile": 8
+    },
+    {
+     "mhclo": "mindfront_male_trousers_1/mindfront_male_trousers_1.mhclo",
+     "key": "trenirka",
+     "recolor": {
+      "color": [
+       0.13,
+       0.13,
+       0.15
+      ],
+      "detail": 0.9
+     },
+     "fabric": "cotton_jersey",
+     "fabricTile": 8
+    },
+    {
+     "mhclo": "shoes06/shoes06.mhclo",
+     "key": "tenisice"
+    }
+   ],
+   "skin_recolor": {
+    "target": [
+     0.72,
+     0.55,
+     0.45
+    ]
+   }
+  },
+  {
+   "name": "MH_Konobar",
+   "role": "konobar",
+   "tris": 22000,
+   "phenotype": {
+    "gender": 1.0,
+    "age": 0.54,
+    "weight": 0.5,
+    "muscle": 0.5,
+    "height": 0.55,
+    "proportions": 0.5,
+    "race": {
+     "caucasian": 0.9,
+     "african": 0.0,
+     "asian": 0.1
+    }
+   },
+   "skin": "young_caucasian_male/young_caucasian_male.mhmat",
+   "hair": "short02/short02.mhclo",
+   "hair_recolor": {
+    "color": [
+     0.08,
+     0.07,
+     0.06
+    ],
+    "detail": 1.2
+   },
+   "clothes": [
+    {
+     "mhclo": "elvs_male_shirt_untucked_bd1/elvs_male_shirt_untucked_bd1.mhclo",
+     "key": "kosulja",
+     "recolor": {
+      "color": [
+       0.93,
+       0.93,
+       0.91
+      ],
+      "detail": 0.8
+     },
+     "fabric": "stretch_poplin",
+     "fabricTile": 8
+    },
+    {
+     "mhclo": "elvs_male_trouser/elvs_male_trouser.mhclo",
+     "key": "hlace",
+     "recolor": {
+      "color": [
+       0.05,
+       0.05,
+       0.06
+      ],
+      "detail": 1.0
+     },
+     "fabric": "caban",
+     "fabricTile": 8
+    },
+    {
+     "mhclo": "mindfront_shoes_oxford_male/mindfront_shoes_oxford_male.mhclo",
+     "key": "cipele"
+    }
+   ],
+   "skin_recolor": {
+    "target": [
+     0.74,
+     0.57,
+     0.48
+    ]
+   },
+   "aoCloth": 0.35
+  }
+ ]
+}

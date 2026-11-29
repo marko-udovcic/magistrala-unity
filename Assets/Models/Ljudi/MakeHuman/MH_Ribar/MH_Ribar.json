@@ -1,0 +1,145 @@
+{
+ "name": "MH_Ribar",
+ "tris": 21996,
+ "materials": [
+  {
+   "albedo": "MH_Ribar_skin.jpg",
+   "alpha": false,
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "fabric": "",
+   "fabricTile": 6.0,
+   "key": "skin",
+   "kind": "skin",
+   "normal": "MH_Ribar_skin_normal.jpg",
+   "smooth": 0.35,
+   "twoSided": false,
+   "material": "MH_Ribar_skin"
+  },
+  {
+   "albedo": "MH_Ribar_brows.png",
+   "alpha": true,
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "fabric": "",
+   "fabricTile": 6.0,
+   "key": "brows",
+   "kind": "card",
+   "normal": null,
+   "smooth": 0.12,
+   "twoSided": true,
+   "material": "MH_Ribar_brows"
+  },
+  {
+   "albedo": "MH_Ribar_lashes.png",
+   "alpha": true,
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "fabric": "",
+   "fabricTile": 6.0,
+   "key": "lashes",
+   "kind": "card",
+   "normal": null,
+   "smooth": 0.12,
+   "twoSided": true,
+   "material": "MH_Ribar_lashes"
+  },
+  {
+   "albedo": "MH_Ribar_eyes.png",
+   "alpha": true,
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "fabric": "",
+   "fabricTile": 6.0,
+   "key": "eyes",
+   "kind": "eyes",
+   "normal": null,
+   "smooth": 0.8,
+   "twoSided": false,
+   "material": "MH_Ribar_eyes"
+  },
+  {
+   "albedo": "MH_Ribar_jakna.jpg",
+   "alpha": false,
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "fabric": "caban",
+   "fabricTile": 8.0,
+   "key": "jakna",
+   "kind": "cloth",
+   "normal": "MH_Ribar_jakna_normal.jpg",
+   "smooth": 0.12,
+   "twoSided": false,
+   "material": "MH_Ribar_jakna"
+  },
+  {
+   "albedo": "MH_Ribar_kapa.jpg",
+   "alpha": false,
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "fabric": "knitted_fleece",
+   "fabricTile": 6.0,
+   "key": "kapa",
+   "kind": "cloth",
+   "normal": "MH_Ribar_kapa_normal.jpg",
+   "smooth": 0.12,
+   "twoSided": true,
+   "material": "MH_Ribar_kapa"
+  },
+  {
+   "albedo": "MH_Ribar_cizme.jpg",
+   "alpha": false,
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "fabric": "",
+   "fabricTile": 6.0,
+   "key": "cizme",
+   "kind": "cloth",
+   "normal": "MH_Ribar_cizme_normal.jpg",
+   "smooth": 0.12,
+   "twoSided": false,
+   "material": "MH_Ribar_cizme"
+  },
+  {
+   "albedo": "MH_Ribar_brada.png",
+   "alpha": true,
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "fabric": "",
+   "fabricTile": 6.0,
+   "key": "brada",
+   "kind": "cloth",
+   "normal": null,
+   "smooth": 0.12,
+   "twoSided": false,
+   "material": "MH_Ribar_brada"
+  }
+ ],
+ "height": 1.7253128290176392,
+ "role": "ribar",
+ "female": false
+}

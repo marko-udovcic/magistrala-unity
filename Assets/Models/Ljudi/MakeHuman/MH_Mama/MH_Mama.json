@@ -1,0 +1,162 @@
+{
+ "name": "MH_Mama",
+ "tris": 21995,
+ "materials": [
+  {
+   "albedo": "MH_Mama_skin.jpg",
+   "alpha": false,
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "fabric": "",
+   "fabricTile": 6.0,
+   "key": "skin",
+   "kind": "skin",
+   "normal": "MH_Mama_skin_normal.jpg",
+   "smooth": 0.35,
+   "twoSided": false,
+   "material": "MH_Mama_skin"
+  },
+  {
+   "albedo": "MH_Mama_brows.png",
+   "alpha": true,
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "fabric": "",
+   "fabricTile": 6.0,
+   "key": "brows",
+   "kind": "card",
+   "normal": null,
+   "smooth": 0.12,
+   "twoSided": true,
+   "material": "MH_Mama_brows"
+  },
+  {
+   "albedo": "MH_Mama_lashes.png",
+   "alpha": true,
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "fabric": "",
+   "fabricTile": 6.0,
+   "key": "lashes",
+   "kind": "card",
+   "normal": null,
+   "smooth": 0.12,
+   "twoSided": true,
+   "material": "MH_Mama_lashes"
+  },
+  {
+   "albedo": "MH_Mama_eyes.png",
+   "alpha": true,
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "fabric": "",
+   "fabricTile": 6.0,
+   "key": "eyes",
+   "kind": "eyes",
+   "normal": null,
+   "smooth": 0.8,
+   "twoSided": false,
+   "material": "MH_Mama_eyes"
+  },
+  {
+   "albedo": "MH_Mama_jakna.jpg",
+   "alpha": false,
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "fabric": "knitted_fleece",
+   "fabricTile": 8.0,
+   "key": "jakna",
+   "kind": "cloth",
+   "normal": "MH_Mama_jakna_normal.jpg",
+   "smooth": 0.12,
+   "twoSided": true,
+   "material": "MH_Mama_jakna"
+  },
+  {
+   "albedo": "MH_Mama_hair.png",
+   "alpha": true,
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "fabric": "",
+   "fabricTile": 6.0,
+   "key": "hair",
+   "kind": "hair",
+   "normal": null,
+   "smooth": 0.3,
+   "twoSided": true,
+   "material": "MH_Mama_hair"
+  },
+  {
+   "albedo": "MH_Mama_tenisice.jpg",
+   "alpha": false,
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "fabric": "",
+   "fabricTile": 6.0,
+   "key": "tenisice",
+   "kind": "cloth",
+   "normal": null,
+   "smooth": 0.12,
+   "twoSided": true,
+   "material": "MH_Mama_tenisice"
+  },
+  {
+   "albedo": "MH_Mama_traperice.jpg",
+   "alpha": false,
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "fabric": "denim_fabric",
+   "fabricTile": 12.0,
+   "key": "traperice",
+   "kind": "cloth",
+   "normal": "MH_Mama_traperice_normal.jpg",
+   "smooth": 0.12,
+   "twoSided": true,
+   "material": "MH_Mama_traperice"
+  },
+  {
+   "albedo": "MH_Mama_majica.jpg",
+   "alpha": false,
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "fabric": "cotton_jersey",
+   "fabricTile": 8.0,
+   "key": "majica",
+   "kind": "cloth",
+   "normal": null,
+   "smooth": 0.12,
+   "twoSided": false,
+   "material": "MH_Mama_majica"
+  }
+ ],
+ "height": 1.7534141540527344,
+ "role": "mama",
+ "female": true
+}

@@ -1,0 +1,179 @@
+{
+ "name": "MH_Nono",
+ "tris": 22302,
+ "materials": [
+  {
+   "albedo": "MH_Nono_skin.jpg",
+   "alpha": false,
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "fabric": "",
+   "fabricTile": 6.0,
+   "key": "skin",
+   "kind": "skin",
+   "normal": "MH_Nono_skin_normal.jpg",
+   "smooth": 0.35,
+   "twoSided": false,
+   "material": "MH_Nono_skin"
+  },
+  {
+   "albedo": "MH_Nono_kapa.jpg",
+   "alpha": false,
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "fabric": "caban",
+   "fabricTile": 6.0,
+   "key": "kapa",
+   "kind": "cloth",
+   "normal": null,
+   "smooth": 0.12,
+   "twoSided": true,
+   "material": "MH_Nono_kapa"
+  },
+  {
+   "albedo": "MH_Nono_kosulja.jpg",
+   "alpha": false,
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "fabric": "stretch_poplin",
+   "fabricTile": 8.0,
+   "key": "kosulja",
+   "kind": "cloth",
+   "normal": null,
+   "smooth": 0.12,
+   "twoSided": true,
+   "material": "MH_Nono_kosulja"
+  },
+  {
+   "albedo": "MH_Nono_brows.png",
+   "alpha": true,
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "fabric": "",
+   "fabricTile": 6.0,
+   "key": "brows",
+   "kind": "card",
+   "normal": null,
+   "smooth": 0.12,
+   "twoSided": true,
+   "material": "MH_Nono_brows"
+  },
+  {
+   "albedo": "MH_Nono_lashes.png",
+   "alpha": true,
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "fabric": "",
+   "fabricTile": 6.0,
+   "key": "lashes",
+   "kind": "card",
+   "normal": null,
+   "smooth": 0.12,
+   "twoSided": true,
+   "material": "MH_Nono_lashes"
+  },
+  {
+   "albedo": "MH_Nono_eyes.png",
+   "alpha": true,
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "fabric": "",
+   "fabricTile": 6.0,
+   "key": "eyes",
+   "kind": "eyes",
+   "normal": null,
+   "smooth": 0.8,
+   "twoSided": false,
+   "material": "MH_Nono_eyes"
+  },
+  {
+   "albedo": "MH_Nono_cipele.jpg",
+   "alpha": false,
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "fabric": "",
+   "fabricTile": 6.0,
+   "key": "cipele",
+   "kind": "cloth",
+   "normal": "MH_Nono_cipele_normal.jpg",
+   "smooth": 0.12,
+   "twoSided": false,
+   "material": "MH_Nono_cipele"
+  },
+  {
+   "albedo": "MH_Nono_hair.png",
+   "alpha": true,
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "fabric": "",
+   "fabricTile": 6.0,
+   "key": "hair",
+   "kind": "hair",
+   "normal": null,
+   "smooth": 0.3,
+   "twoSided": true,
+   "material": "MH_Nono_hair"
+  },
+  {
+   "albedo": "MH_Nono_hlace.jpg",
+   "alpha": false,
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "fabric": "caban",
+   "fabricTile": 8.0,
+   "key": "hlace",
+   "kind": "cloth",
+   "normal": null,
+   "smooth": 0.12,
+   "twoSided": false,
+   "material": "MH_Nono_hlace"
+  },
+  {
+   "albedo": "MH_Nono_prsluk.jpg",
+   "alpha": false,
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "fabric": "knitted_fleece",
+   "fabricTile": 8.0,
+   "key": "prsluk",
+   "kind": "cloth",
+   "normal": null,
+   "smooth": 0.12,
+   "twoSided": true,
+   "material": "MH_Nono_prsluk"
+  }
+ ],
+ "height": 1.6922872066497803,
+ "role": "nono",
+ "female": false
+}

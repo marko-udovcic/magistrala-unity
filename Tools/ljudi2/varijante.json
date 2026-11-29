@@ -1,0 +1,26 @@
+{
+ "_opis": "Renderpeople varijante (prebojanje odjeće/kože/kose). sezone: rujan=topli kraj rujna, listopad=prijelaz, zima=studeni-prosinac. boje sRGB hex; skala = visina, gradja = sirina (x/z).",
+ "varijante": [
+  {"id":"rp_nathan_a","lik":"nathan","sezone":["rujan","listopad"],"skala":1.0,"gradja":1.0,"dodaci":[]},
+  {"id":"rp_nathan_b","lik":"nathan","sezone":["rujan"],"top":"#ecebe6","bottom":"#3d5a80","koza":"tan","skala":0.96,"gradja":1.03,"dodaci":["naocale"]},
+  {"id":"rp_nathan_c","lik":"nathan","sezone":["rujan","listopad"],"top":"#26324a","bottom":"#a39a86","kosa":"sijeda","brada":"sijeda","koza":"blijeda","skala":0.97,"gradja":1.06,"dodaci":["sesir"]},
+  {"id":"rp_nathan_d","lik":"nathan","sezone":["listopad"],"top":"#4b5236","bottom":"#2a2a2d","kosa":"plava","skala":1.04,"gradja":0.98,"dodaci":["kapa"]},
+  {"id":"rp_manuel_a","lik":"manuel","sezone":["rujan","listopad"],"skala":1.0,"gradja":1.0,"dodaci":[]},
+  {"id":"rp_manuel_b","lik":"manuel","sezone":["rujan"],"top":"#9c3b33","bottom":"#7f9bb8","koza":"tan","brada":"strnjika","skala":0.95,"gradja":1.04,"dodaci":["naocale"]},
+  {"id":"rp_manuel_c","lik":"manuel","sezone":["listopad"],"top":"#1d1d1f","bottom":"#283247","kosa":"crna","shoes":"#2b2b2b","skala":1.03,"gradja":1.0,"dodaci":[]},
+  {"id":"rp_manuel_d","lik":"manuel","sezone":["rujan"],"top":"#c9a43a","bottom":"#b0a690","brada":"strnjika","kosa":"smeda","skala":0.98,"gradja":1.07,"dodaci":[]},
+  {"id":"rp_sophia_a","lik":"sophia","sezone":["rujan"],"skala":1.0,"gradja":1.0,"dodaci":[]},
+  {"id":"rp_sophia_b","lik":"sophia","sezone":["rujan"],"top":"#9fc3dc","bottom":"#e4e0d6","skala":0.97,"gradja":1.0,"dodaci":["naocale"]},
+  {"id":"rp_sophia_c","lik":"sophia","sezone":["rujan","listopad"],"top":"#cf6f63","bottom":"#252c3d","kosa":"crna","koza":"blijeda","skala":1.03,"gradja":1.03,"dodaci":["sesir"]},
+  {"id":"rp_claudia_a","lik":"claudia","sezone":["rujan","listopad"],"skala":1.0,"gradja":1.0,"dodaci":[]},
+  {"id":"rp_claudia_b","lik":"claudia","sezone":["rujan","listopad"],"top":"#d6a7a3","bottom":"#2c3550","kosa":"smeda","koza":"tan","skala":0.96,"gradja":1.05,"dodaci":[]},
+  {"id":"rp_claudia_c","lik":"claudia","sezone":["listopad","zima"],"top":"#9fb0c4","bottom":"#232325","kosa":"sijeda","skala":0.94,"gradja":1.08,"dodaci":[]},
+  {"id":"rp_carla_a","lik":"carla","sezone":["listopad","zima"],"skala":1.0,"gradja":1.0,"dodaci":[]},
+  {"id":"rp_carla_b","lik":"carla","sezone":["listopad","zima"],"top":"#a8784c","bottom":"#4a3a2e","skala":0.97,"gradja":1.04,"dodaci":[]},
+  {"id":"rp_carla_c","lik":"carla","sezone":["zima"],"top":"#1f2a44","bottom":"#77797c","skala":1.04,"gradja":1.0,"dodaci":[]},
+  {"id":"rp_eric_a","lik":"eric","sezone":["listopad","zima"],"skala":1.0,"gradja":1.0,"dodaci":[]},
+  {"id":"rp_eric_b","lik":"eric","sezone":["rujan"],"top":"#bcd0e6","top2":"#bcd0e6","bottom":"#a8a08c","koza":"tan","skala":0.96,"gradja":1.05,"dodaci":["naocale"]},
+  {"id":"rp_eric_c","lik":"eric","sezone":["listopad","zima"],"top":"#5a5d63","bottom":"#232b3d","kosa":"sijeda","brada":"sijeda","skala":0.97,"gradja":1.08,"dodaci":[]},
+  {"id":"rp_eric_d","lik":"eric","sezone":["zima"],"top":"#6b4a33","top2":"#dfe6ee","kosa":"smeda","brada":"puna","skala":1.05,"gradja":1.0,"dodaci":["kapa_zimska"]}
+ ]
+}
