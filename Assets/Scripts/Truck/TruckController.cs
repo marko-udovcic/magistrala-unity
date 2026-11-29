@@ -195,8 +195,10 @@ public sealed class TruckController : MonoBehaviour
             var child = new GameObject("TruckWheelCollider_" + i);
             child.layer = gameObject.layer;
             child.transform.SetParent(transform, false);
-            // Gravity compresses the spring by Sag from its unloaded target; retain 12 cm bump travel.
-            child.transform.localPosition = centres[i] + Vector3.up * (Travel * (1f - SpringTarget) - Sag);
+            // Unity's WheelCollider carries sprungMass at targetPosition (the spring's Sag is not added on top): at rest the wheel
+            // hangs Travel·(1 − target) below its anchor, so the anchor goes that far above the model's wheel centre and the van
+            // sits at its authored ride height (29. 11.: "− Sag" here lifted every body by its sag, 10 cm — the Furgon floated).
+            child.transform.localPosition = centres[i] + Vector3.up * (Travel * (1f - SpringTarget));
             WheelCollider w = child.AddComponent<WheelCollider>();
             wheels[i] = w;
             w.radius = Radius;

@@ -196,7 +196,8 @@ namespace Magistrala.EditorTools
             foreach (var e in edges) e.closed = e.closedOwn ?? closed.Contains(e.id);
             fileClosed = closed;
             Index();
-            return $"graph {nodes.Count} nodes, {edges.Count} edges ({ok}/{order.Count} override entries), {closed.Count} closed ids, {fitted} edge ends brought to their node's height (max {fitMax:F2} m; {relaxed} nodes beside models eased, max {relaxMax:F2} m)";
+            CornerPlateaus(); Index(); // (StreetsBuilder.Corners.cs: tight corners on a grade flattened, needs e.sp; cum again)
+            return $"graph {nodes.Count} nodes, {edges.Count} edges ({ok}/{order.Count} override entries), {closed.Count} closed ids, {fitted} edge ends brought to their node's height (max {fitMax:F2} m; {relaxed} nodes beside models eased, max {relaxMax:F2} m); {cornerPlateaus} tight corners flattened (max {cornerMax:F2} m)";
         }
         public static double PlanLen(List<double[]> p)
         {
@@ -616,7 +617,8 @@ namespace Magistrala.EditorTools
             endHeights = 0; endHeightMax = 0; var modelNodesAll = new HashSet<long>(models.SelectMany(m => m.nodes));
             foreach (var e in edges)
             {
-                if (e.outside || e.sp == null || e.pts.Count < 2 || e.L < 30 || e.type == "ramp") continue;
+                // (29. 11.: short streets too — Kupac drva 24 m was left 0.55 m under krizanje-79's paving; the fade is kept off the far node)
+                if (e.outside || e.sp == null || e.pts.Count < 2 || e.L < 12 || e.type == "ramp") continue;
                 foreach (bool atA in new[] { true, false })
                 {
                     long nid = atA ? e.a : e.b; if (!modelNodesAll.Contains(nid)) continue;
@@ -634,8 +636,18 @@ namespace Magistrala.EditorTools
                     }
                     if (t0 <= 0 || double.IsNaN(surf)) continue;
                     double d = surf - P[Ix(t0 - 1)][1];
+                    // (29. 11., Kupac drva: the paving's own collider where the street leaves it — the model GLB after GlbRibs can stand
+                    // higher at its edge than the junction data's surface; the street is brought to that edge height)
+                    double de = PavingEdgeDy(P[Ix(t0 - 1)], P[Ix(t0)]); if (!double.IsNaN(de) && Math.Abs(de) > Math.Abs(d)) d = de;
                     if (Math.Abs(d) < .05 || Math.Abs(d) > 2) continue;
                     double s0 = S(t0 - 1), F = Math.Max(10, Math.Abs(d) / .03);
+                    // (the fade ends before the far end's junction disc, drawn at the node's height, and never moves the far node)
+                    long farId = atA ? e.b : e.a; double farClear = 2;
+                    if (eIdx.TryGetValue(e.id, out int eix)) farClear = Math.Max(farClear, JunctionEnd(eix, !atA).trim + 1);
+                    if (nIdx.TryGetValue(farId, out int fni) && adj[fni].Count >= 3)
+                        farClear = Math.Max(farClear, adj[fni].Max(k => edges[k].sp?.halfWidth ?? 0) + KerbRadius(e.type) + .5);
+                    else if (nIdx.TryGetValue(farId, out fni) && adj[fni].Count == 1) farClear = 8; // (a dead end: a stop's court, flat at the node)
+                    double room = e.L - s0 - farClear; if (room < 5) continue; F = Math.Min(F, room);
                     for (int t = 0; t < n; t++)
                     {
                         double ds = S(t) - s0; if (ds >= F) break;
@@ -644,6 +656,27 @@ namespace Magistrala.EditorTools
                     endHeights++; endHeightMax = Math.Max(endHeightMax, Math.Abs(d));
                 }
             }
+        }
+        /// walking from the last street point on a model's paving (a) to the first off it (b): the model road collider's (World/Roads)
+        /// height at its edge minus the street's height there; NaN = no model collider within 1 m of the street's height
+        static double PavingEdgeDy(double[] a, double[] b)
+        {
+            double last = double.NaN;
+            for (int k = 0; k <= 40; k++)
+            {
+                double t = k / 40.0, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t, z = a[2] + (b[2] - a[2]) * t;
+                double best = double.NaN;
+                foreach (var h in Physics.RaycastAll(W.U(x, y + 3, z), Vector3.down, 6))
+                {
+                    var tr = h.collider.transform; bool road = false;
+                    for (var q = tr; q != null; q = q.parent) if (q.name == "Roads" && q.parent != null && q.parent.name == "World") { road = true; break; }
+                    if (!road || Math.Abs(h.point.y - y) > 1) continue;
+                    if (double.IsNaN(best) || Math.Abs(h.point.y - y) < Math.Abs(best)) best = h.point.y - y;
+                }
+                if (double.IsNaN(best)) break;
+                last = best;
+            }
+            return last;
         }
         /// ceste-pregled 2026-11-23: a graph street that STARTS at a model node (the model's own edge is cut away whole, so no arm and no
         /// ArmSnap) met the model road's end square-on with its own width and direction: arrow / wedge ends and lips where the model
