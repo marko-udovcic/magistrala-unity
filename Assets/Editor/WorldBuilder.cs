@@ -349,7 +349,7 @@ namespace Magistrala.EditorTools
             Debug.Log(RailSeams.Build(models, gos, mats[8], railPhys));
             // the D8's raised central median with kerbs on both edges (MedianKerbs.cs, 28. 11.)
             Debug.Log(MedianKerbs.Build(models, root.transform, mats[3]));
-            // the raised sidewalks on the D8's outer edges, Kambelovac → Lukšić (D8Plocnik.cs, 28. 11.)
+            // the raised sidewalks on the D8's outer edges where the data has them, Štafilić → Sućurac (D8Plocnik.cs, 29. 11.)
             Debug.Log(D8Plocnik.Build(models, root.transform, mats[3], mats[5]));
             Debug.Log(D8Ograda.Build(models, root.transform, mats[8], railPhys));
             AssetDatabase.SaveAssets();
