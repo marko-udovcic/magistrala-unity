@@ -154,7 +154,7 @@ namespace Magistrala.EditorTools
 
         public static void Build()
         {
-            PaketZgrade.ResetReplacements(); SkladisteHale.Reset();
+            PaketZgrade.ResetReplacements(); SkladisteHale.Reset(); PrijateljZgrade.Reset();
             var models = WorldData.Models();
             var root = WorldBuilder.Root("Buildings");
             // the package's roadside buildings (rects to clear ours under them)
@@ -243,6 +243,7 @@ namespace Magistrala.EditorTools
                         if (Benzinske.SkipTile(id)) { skipped++; continue; } // stations + stores precede pack halls
                         if (PaketZgrade.Replaced(id)) { nPaket++; continue; }
                         if (SkladisteHale.Replaced(id)) { nPaket++; continue; } // the warehouse model (SkladisteHale.cs)
+                        if (PrijateljZgrade.Replaced(id)) { nPaket++; continue; } // the friend's buildings (PrijateljZgrade.cs)
                         if (WorldData.FootDist(models, cx, cz) < 3 || Covered(rects, P, cx, cz)) { skipped++; if (Frontage.OldRoad(cx, cz)) Yards.Count("house: not built (on a model)"); continue; }
                         bool onFoot = false; foreach (var p in P) if (WorldData.FootDist(models, p.x, p.z) < 1.5) { onFoot = true; break; }
                         if (onFoot) { skipped++; if (Frontage.OldRoad(cx, cz)) Yards.Count("house: not built (on a model)"); continue; }
@@ -502,6 +503,8 @@ namespace Magistrala.EditorTools
             catch (Exception e) { Debug.LogError("[Magistrala] paket: " + e); }
             try { Debug.Log("[Magistrala] " + SkladisteHale.Place(root.transform, (x, z) => Ground(models, x, z))); }
             catch (Exception e) { Debug.LogError("[Magistrala] skladišta: " + e); }
+            try { Debug.Log("[Magistrala] " + PrijateljZgrade.Place(root.transform, (x, z) => Ground(models, x, z))); }
+            catch (Exception e) { Debug.LogError("[Magistrala] prijatelj: " + e); }
             Debug.Log($"[Magistrala] building LODs: near {triL[0] / 1000}k (to {NEAR_END} m), mid {triL[1] / 1000}k (to {MID_END} m), far {triL[2] / 1000}k (from {FAR_START} m), box {triL[3] / 1000}k (from {BOX_START} m), shadow hull {triL[4] / 1000}k");
             AssetDatabase.SaveAssets();
             // objects made by script do not dirty the scene: without this, SaveOpenScenes keeps the old buildings (and a player build too)

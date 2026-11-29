@@ -130,6 +130,12 @@ Datoteke: `Assets/Textures/PolyHaven/*` (2k jpg; rive 1k) i `Assets/Textures/Sky
   Izvor `BalkanDriver/assets-src/skladiste-wse11/`, u igri `Assets/Models/Paket/Izvor/skladiste-wse11.glb` → `Assets/Models/Paket/Skladiste*`
   (`Assets/Editor/SkladisteHale.cs`).
 
+## Zgrade: <PRIJATELJ – ime> (ručno modelirano, s dopuštenjem)
+- Tri ručno modelirane zgrade (Haki – prizemni kafić/trgovina s nadstrešnicama; Snobiro – peterokatnica s ravnim krovom i dućanima u prizemlju;
+  Rackog – četverokatnica s kosim krovom i balkonima), korištene uz dopuštenje autora. **Izmijenjeno**: uklonjeni natpisi i reklame, LOD1/LOD2,
+  klase materijala zamijenjene našim Poly Haven teksturama (žbuka, crijep, beton) × izvorna boja. Izvor `BalkanDriver/assets-src/zgrade-prijatelj/`,
+  u igri `Assets/Models/Prijatelj/*.glb` → `Assets/Models/Paket/Prijatelj*` (`Assets/Editor/PrijateljZgrade.cs`).
+
 ## Unity paketi
 - glTFast (com.unity.cloud.gltfast), URP, Input System, Pipeline — Unity Technologies
 
