@@ -1,0 +1,162 @@
+{
+ "name": "MH_Baba",
+ "tris": 21994,
+ "materials": [
+  {
+   "albedo": "MH_Baba_skin.jpg",
+   "alpha": false,
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "fabric": "",
+   "fabricTile": 6.0,
+   "key": "skin",
+   "kind": "skin",
+   "normal": "MH_Baba_skin_normal.jpg",
+   "smooth": 0.35,
+   "twoSided": false,
+   "material": "MH_Baba_skin"
+  },
+  {
+   "albedo": "MH_Baba_brows.png",
+   "alpha": true,
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "fabric": "",
+   "fabricTile": 6.0,
+   "key": "brows",
+   "kind": "card",
+   "normal": null,
+   "smooth": 0.12,
+   "twoSided": true,
+   "material": "MH_Baba_brows"
+  },
+  {
+   "albedo": "MH_Baba_lashes.png",
+   "alpha": true,
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "fabric": "",
+   "fabricTile": 6.0,
+   "key": "lashes",
+   "kind": "card",
+   "normal": null,
+   "smooth": 0.12,
+   "twoSided": true,
+   "material": "MH_Baba_lashes"
+  },
+  {
+   "albedo": "MH_Baba_dzemper.jpg",
+   "alpha": false,
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "fabric": "knitted_fleece",
+   "fabricTile": 8.0,
+   "key": "dzemper",
+   "kind": "cloth",
+   "normal": "MH_Baba_dzemper_normal.jpg",
+   "smooth": 0.12,
+   "twoSided": false,
+   "material": "MH_Baba_dzemper"
+  },
+  {
+   "albedo": "MH_Baba_eyes.png",
+   "alpha": true,
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "fabric": "",
+   "fabricTile": 6.0,
+   "key": "eyes",
+   "kind": "eyes",
+   "normal": null,
+   "smooth": 0.8,
+   "twoSided": false,
+   "material": "MH_Baba_eyes"
+  },
+  {
+   "albedo": "MH_Baba_borsa.jpg",
+   "alpha": false,
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "fabric": "",
+   "fabricTile": 6.0,
+   "key": "borsa",
+   "kind": "cloth",
+   "normal": "MH_Baba_borsa_normal.jpg",
+   "smooth": 0.12,
+   "twoSided": true,
+   "material": "MH_Baba_borsa"
+  },
+  {
+   "albedo": "MH_Baba_hair.png",
+   "alpha": true,
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "fabric": "",
+   "fabricTile": 6.0,
+   "key": "hair",
+   "kind": "hair",
+   "normal": null,
+   "smooth": 0.3,
+   "twoSided": true,
+   "material": "MH_Baba_hair"
+  },
+  {
+   "albedo": "MH_Baba_cipele.jpg",
+   "alpha": false,
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "fabric": "",
+   "fabricTile": 6.0,
+   "key": "cipele",
+   "kind": "cloth",
+   "normal": null,
+   "smooth": 0.12,
+   "twoSided": false,
+   "material": "MH_Baba_cipele"
+  },
+  {
+   "albedo": "MH_Baba_suknja.jpg",
+   "alpha": false,
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "fabric": "caban",
+   "fabricTile": 8.0,
+   "key": "suknja",
+   "kind": "cloth",
+   "normal": null,
+   "smooth": 0.12,
+   "twoSided": false,
+   "material": "MH_Baba_suknja"
+  }
+ ],
+ "height": 1.4661906957626343,
+ "role": "baba",
+ "female": true
+}

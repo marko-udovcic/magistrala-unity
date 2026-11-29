@@ -78,6 +78,64 @@ Datoteke: `Assets/Textures/PolyHaven/*` (2k jpg; rive 1k) i `Assets/Textures/Sky
   **Izmijenjeno (stabla):** uspravljeni, ishodište na dnu debla, listovi pretvoreni u naš shader za lišće (alpha clip), dodan
   daleki model (4 ukrižene plohe, pečene iz modela), mjerilo po primjerku (ulična stabla 5–12 m).
 
+## MIT (Microsoft Rocketbox Avatar Library)
+- **Microsoft Rocketbox Avatar Library** — Copyright (c) 2020 Microsoft — https://github.com/microsoft/Microsoft-Rocketbox — licenca MIT
+  (puni tekst: `Assets/Models/Ljudi/LICENSE-Rocketbox.txt`). Pješaci na rivi (grana `ljudi`, proba): avatari Female_Adult_01, 03, 13, 17,
+  Female_Party_02, Sports_Female_02, Female_Child_01, Male_Adult_01, 08, 11, 14, Sports_Male_04, Male_Child_02 (`Assets/Models/Ljudi/<ime>/`,
+  FBX bez izmjena; teksture umanjene na 1024 / 512, specular spremljen u alfu boje kao glatkoća, na majici Female_Child_01 uklonjen natpis)
+  i animacije iz `Assets/Animations` (m/f idle_neutral_01, idle_look_around_01, sit_chair_idle_relaxed_01, sit_chair_idle_look_around,
+  gestic_talk_relaxed_01, walk_stroll_01, f_cell_phone_textmessage; izvučene u `Assets/Models/Ljudi/Anim/*.anim`).
+  Citat: M. Gonzalez-Franco i dr., „The Rocketbox library and the utility of freely available rigged avatars”, Frontiers in Virtual Reality 2020, DOI 10.3389/frvir.2020.561558.
+
+## MakeHuman (MPFB2 u Blenderu; pješaci na rivi, grana `ljudi`, proba)
+Likovi `Assets/Models/Ljudi/MakeHuman/MH_*` (Nono, Baba, Ribar, Mama, Dijete, Mladi, Konobar) napravljeni su u Blenderu 5.2 dodatkom
+**MPFB 2.0.18** (Joel Palmius / MakeHuman Community, https://extensions.blender.org/add-ons/mpfb/, kod GPL-3.0; GPL se odnosi na
+dodatak, ne na likove koje izveze). Skripta: `Tools/makehuman/mh_build.py` + `Tools/makehuman/likovi.json`. Tijelo (MakeHuman
+base mesh, targets) i kostur „game_engine” su dio MakeHuman/MPFB sistemskih podataka — **CC0**. Teksture su prebojane i umanjene,
+mreže decimirane (izmijenjeno). Izvorni paketi (nisu u gitu): `~/Documents/makehuman-assets/download/*.zip`, popis licenci po
+assetu u `~/Documents/makehuman-assets/data/packs/*.json`. Paketi: http://static.makehumancommunity.org/assets/assetpacks.html
+
+**CC0** (atribucija nije obavezna, navodimo je):
+- MakeHuman system assets (makehuman_system_assets_cc0): kože old_caucasian_male / old_caucasian_female / middleage_caucasian_male /
+  young_caucasian_female / young_caucasian_male / young_caucasian_male2; kose short02, short04, ponytail01; obrve eyebrow001, eyebrow010;
+  trepavice eyelashes01; oči low-poly (materijal brown); odjeća male_casualsuit05 (ribarova jakna, košulja, traperice); cipele shoes03,
+  shoes04, shoes06
+- system_hair_materials01: bogdan666_short_02_gray, bogdan666_short_02_brown (bogdan666), dariush086_ponytail01_brown (dariush086)
+- hair01: culturalibre_hair_02 (culturalibre), rehmanpolanski_hair_bun_brown (RehmanPolanski)
+- shirts01: toigo_basic_tucked_t-shirt, toigo_fisherman_sweater (Margaret Toigo); pants01: toigo_wool_pants (Margaret Toigo);
+  skirts01: toigo_long_full_skirt (Margaret Toigo); shoes01: toigo_ankle_boots_male (Margaret Toigo); bodyparts05: wdg_scruffy_beard (WDG)
+
+**CC BY** (Creative Commons Attribution; MakeHuman community asset paketi, izvorne stranice http://www.makehumancommunity.org/node/<broj>):
+- „Hooded sweat jacket” **elvs_hooded_sweat_jacket1** — Elvaerwyn (node/1450) — Mladi
+- „Male shirt untucked” **elvs_male_shirt_untucked_bd1** — Elvaerwyn (node/1800) — Nono (i prsluk izveden iz nje), Konobar
+- „Male trouser” **elvs_male_trouser** — Elvaerwyn (node/1796) — Konobar
+- „Male flat cap” **elvs_male_flat_cap1** — Elvaerwyn (node/1814) — Nono
+- „Old female sweater” **janexx_old_female_sweater** — janexx (node/2767) — Baba
+- „Cardigan long open front” **mindfront_cardigan_long_open_front** — Mindfront (node/1528) — Mama (kao lagana jakna)
+- „Knitted hat 01” **mindfront_knitted_hat_01** — Mindfront (node/745) — Ribar
+- „Male trousers 1” **mindfront_male_trousers_1** — Mindfront (node/746) — Mladi
+- „Oxford shoes male” **mindfront_shoes_oxford_male** — Mindfront (node/620) — Konobar
+- „Comfortable sneakers” **punkduck_comfortable_sneakers** — punkduck (node/438) — Mama
+- „Female tight jeans” **punkduck_female_tight_jeans** — punkduck (node/391) — Mama
+- „Male classic jeans” **punkduck_male_classic_jeans** — punkduck (node/1655) — Dijete
+- „Handbag 01” **punkduck_handbag01** — punkduck (node/959) — Baba
+
+**Tkanine pješaka** (CC0, Poly Haven; `Assets/Models/Ljudi/Tkanine/`, 512 px: normal mapa + siva detail albedo iz difuzne, kao URP detail
+preko MakeHuman odjeće): **Cotton Jersey** — https://polyhaven.com/a/cotton_jersey; **Stretch Poplin** — https://polyhaven.com/a/stretch_poplin;
+**Caban** — https://polyhaven.com/a/caban; **Knitted Fleece** — https://polyhaven.com/a/knitted_fleece (colormass, Rico Cilliers);
+**Denim Fabric** — https://polyhaven.com/a/denim_fabric (Rob Tuytel). Normal mapa kože izvedena je iz same MakeHuman difuzne teksture
+(visoki propust svjetline), AO pečen u Blenderu (Cycles) iz mreže lika.
+
+## Renderpeople (besplatni paket; pješaci, grana `ljudi2`)
+- **Renderpeople** free 3D people (rp_eric_rigged_001, rp_claudia_rigged_002, rp_carla_rigged_001, rp_sophia_rigged_003,
+  rp_manuel_rigged_001, rp_nathan_rigged_003) — © Renderpeople / AXYZ design GmbH — https://renderpeople.com/free-3d-people/ —
+  Renderpeople opći uvjeti (GTC, 13. 12. 2024): §4.1(b) upotreba u računalnim / video igrama u stvarnom vremenu dopuštena;
+  §4.3(b) 3D podaci se ne smiju moći izvući kao zasebne datoteke — zato su samo kao uvezeni Unity asseti u zapakiranom buildu
+  (nikad u StreamingAssets ni kao zasebne FBX/OBJ/teksture uz igru).
+  Izmjene: teksture umanjene 8K -> 2K, prebojana odjeća / koža / kosa i dodana brada (21 varijanta, `Assets/Models/Ljudi/Renderpeople/`,
+  skripte `BalkanDriver/tools/ljudi2/`), vlastiti dodaci (naočale, kapa, slamnati šešir, zimska kapa) napravljeni u Blenderu.
+  Izvorni paket (nije u gitu): `BalkanDriver/assets-src/renderpeople-free/`.
+
 ## Iz igre Magistrala (BalkanDriver repo; vlastiti sadržaj i preneseni izvori)
 - Modeli križanja i dionica (`client/public/assets/models/krizanja/*.glb`, Markov paket), njihov raspored (`model-junctions.json`)
 - Visine terena, stabla, tlocrti zgrada (`client/public/assets/world/split-kastela/tiles`, `ground`) — dijelom izvedeno iz podataka DGU

@@ -1,0 +1,145 @@
+{
+ "name": "MH_Mladi",
+ "tris": 21997,
+ "materials": [
+  {
+   "albedo": "MH_Mladi_skin.jpg",
+   "alpha": false,
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "fabric": "",
+   "fabricTile": 6.0,
+   "key": "skin",
+   "kind": "skin",
+   "normal": "MH_Mladi_skin_normal.jpg",
+   "smooth": 0.35,
+   "twoSided": false,
+   "material": "MH_Mladi_skin"
+  },
+  {
+   "albedo": "MH_Mladi_hair.png",
+   "alpha": true,
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "fabric": "",
+   "fabricTile": 6.0,
+   "key": "hair",
+   "kind": "hair",
+   "normal": null,
+   "smooth": 0.3,
+   "twoSided": true,
+   "material": "MH_Mladi_hair"
+  },
+  {
+   "albedo": "MH_Mladi_hoodica.jpg",
+   "alpha": false,
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "fabric": "cotton_jersey",
+   "fabricTile": 8.0,
+   "key": "hoodica",
+   "kind": "cloth",
+   "normal": "MH_Mladi_hoodica_normal.jpg",
+   "smooth": 0.12,
+   "twoSided": true,
+   "material": "MH_Mladi_hoodica"
+  },
+  {
+   "albedo": "MH_Mladi_brows.png",
+   "alpha": true,
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "fabric": "",
+   "fabricTile": 6.0,
+   "key": "brows",
+   "kind": "card",
+   "normal": null,
+   "smooth": 0.12,
+   "twoSided": true,
+   "material": "MH_Mladi_brows"
+  },
+  {
+   "albedo": "MH_Mladi_lashes.png",
+   "alpha": true,
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "fabric": "",
+   "fabricTile": 6.0,
+   "key": "lashes",
+   "kind": "card",
+   "normal": null,
+   "smooth": 0.12,
+   "twoSided": true,
+   "material": "MH_Mladi_lashes"
+  },
+  {
+   "albedo": "MH_Mladi_eyes.png",
+   "alpha": true,
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "fabric": "",
+   "fabricTile": 6.0,
+   "key": "eyes",
+   "kind": "eyes",
+   "normal": null,
+   "smooth": 0.8,
+   "twoSided": false,
+   "material": "MH_Mladi_eyes"
+  },
+  {
+   "albedo": "MH_Mladi_trenirka.jpg",
+   "alpha": false,
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "fabric": "cotton_jersey",
+   "fabricTile": 8.0,
+   "key": "trenirka",
+   "kind": "cloth",
+   "normal": "MH_Mladi_trenirka_normal.jpg",
+   "smooth": 0.12,
+   "twoSided": true,
+   "material": "MH_Mladi_trenirka"
+  },
+  {
+   "albedo": "MH_Mladi_tenisice.jpg",
+   "alpha": false,
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "fabric": "",
+   "fabricTile": 6.0,
+   "key": "tenisice",
+   "kind": "cloth",
+   "normal": null,
+   "smooth": 0.12,
+   "twoSided": false,
+   "material": "MH_Mladi_tenisice"
+  }
+ ],
+ "height": 1.9763922691345215,
+ "role": "mladi",
+ "female": false
+}
