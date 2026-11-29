@@ -1,0 +1,18 @@
+{
+  "Decoder/BitReservoir.cs": "ad09e13f287e6e2f1fe0923a556b61dc23f8effe4aa21f2a034d44b5c554d27b",
+  "Decoder/FrameBase.cs": "65297e6c80132b6f9a91bbe16788c904d07e69cda9d0eedf4ede7ce359458c2c",
+  "Decoder/Huffman.cs": "27e10f3db8c44f2c8885b70cc6874a86e131e9fc49c900cf3edd7178e073f7ae",
+  "Decoder/ID3Frame.cs": "70824b17ec150b70f0ad97fb7798748d8eed5c28b04360da6e875f50ee0d4b96",
+  "Decoder/LayerDecoderBase.cs": "2e5e5f980153a602bab8434bbf98365de847bcf9f015563f72915565cdaa50ee",
+  "Decoder/LayerIDecoder.cs": "96665af72b54078a72a999960b888f7c4341d9fa64ef99e702cffa15a5c76333",
+  "Decoder/LayerIIDecoder.cs": "1b28380d9e82b2a74931dffcce34ae1128bdfd801f95334bef3372e1944749a8",
+  "Decoder/LayerIIDecoderBase.cs": "e96b1f28467240bb7993e017ff277954e6159aeee88520d4cab82140173d226b",
+  "Decoder/LayerIIIDecoder.cs": "f0ad0c501c6dfb78dee2752c51886df682af325aa9f5cbcfb06d07a06019239a",
+  "Decoder/MpegFrame.cs": "b396b1d172b7754e736e0655623e65628acc397c1aef489d5dd4e8db8ff533fc",
+  "Decoder/MpegStreamReader.cs": "3aac78e2ad03eb51dbc9bbda542b344b0c7ccea066a3448b51c43f4e46d31b14",
+  "Decoder/VBRInfo.cs": "2a4e59e56a69335b4f2b51cd53bbf96fd10acaf7cb05d43c6c136f3576ed8776",
+  "Enums.cs": "809d538fb2c9f0b2d260c95a1536d307c767d97755561a9591067792ff96b19d",
+  "IMpegFrame.cs": "12fd0b1c66c31302f74ef4905d5c65b3d0b59b1ec54167e9b5972f613a49c7f4",
+  "MpegFile.cs": "0b7b776d1ce60aa1139c53b2cde361292da93a71bc7e9d7cae9e996bd279e09b",
+  "MpegFrameDecoder.cs": "378a7e63d010aa85496c2f5ec674384a6df451ebbf8879ccbf38715bb09acb34"
+}
