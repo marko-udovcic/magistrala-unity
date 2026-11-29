@@ -74,6 +74,7 @@ namespace Magistrala.EditorTools
         /// no median hedge / oleander here (Lukšić → Kambelovac; the bush itself excepted)
         public static bool NoHedge(double x, double z)
         {
+            if (PrugaMost.OnSpan(x, z, 2)) return true;   // the open gap between the overpass decks (PrugaMost.cs)
             if (!On || x < HX0 || x > X1) return false;
             var models = WorldData.Models();
             if (!InMedian(models, x, z, .9)) return false;
@@ -222,6 +223,8 @@ namespace Magistrala.EditorTools
                         // the road opens / widens here (a mouth, a bay): the edge jumps
                         if (!double.IsNaN(lastOff) && (Math.Abs(o - lastOff) > 1.0 || sa - lastS > 2.5)) Close();
                         if (InMedian(models, rx, rz, .3)) { median++; Close(); continue; }
+                        if (PrugaMost.OnSpan(rx, rz, 1)) { median++; Close(); continue; }   // the overpass has its own (PrugaMost.cs)
+                        if (D8Zid.Zone(rx, rz)) { median++; Close(); continue; }   // the Gomilica wall has its own on top (D8Zid.cs)
                         if (Asph(rx, rz) || Asph(rx + nx * .8, rz + nz * .8)) { mouth++; Close(); continue; }
                         if (StreetsBuilder.Covered(rx, rz, .5) || GroundCover.Hard(rx, rz, .3)) { street++; Close(); continue; }
                         if (kind == 0 && VegetationMask.NearBuilding(rx, rz)) { building++; Close(); continue; }
@@ -294,7 +297,10 @@ namespace Magistrala.EditorTools
                 float L = s[N - 1]; if (L < minLen) { shortRuns++; return; }
                 beams++; metres += L;
                 // terminal shape: 0 in the middle, 1 at the very end (smoothstep over TERM)
-                float Tm(int i) { float e = Mathf.Min(s[i], L - s[i]); float f = Mathf.Clamp01(1 - e / TERM); return f * f * (3 - 2 * f); }
+                // an end at the Kambelovac overpass runs on into its ledge guardrail (PrugaMost.cs): no terminal there
+                var gA = W.G(P[0]); var gB = W.G(P[N - 1]);
+                bool openA = PrugaMost.OnSpan(gA.x, gA.y, 4) && !PrugaMost.OnSpan(gA.x, gA.y), openB = PrugaMost.OnSpan(gB.x, gB.y, 4) && !PrugaMost.OnSpan(gB.x, gB.y);
+                float Tm(int i) { float e = Mathf.Min(openA ? 1e6f : s[i], openB ? 1e6f : L - s[i]); float f = Mathf.Clamp01(1 - e / TERM); return f * f * (3 - 2 * f); }
                 var line = new List<(double, double, float, float)>();
                 var A = new Vector3[N]; var Tp = new float[N];
                 for (int i = 0; i < N; i++)
@@ -327,7 +333,7 @@ namespace Magistrala.EditorTools
                 }
                 // posts every POST m where the beam is at full height: 0.1 × 0.1 from 0.3 m under the median soil to just under the beam
                 // top, behind the beam, with its spacer block
-                for (float sp = TERM; sp <= L - TERM + .01f; sp += POST)
+                for (float sp = openA ? 1 : TERM; sp <= L - (openB ? 1 : TERM) + .01f; sp += POST)
                 {
                     int i = Array.FindIndex(s, q => q >= sp); if (i < 0) break; if (i > 0 && s[i] - sp > sp - s[i - 1]) i--;
                     var f = i + 1 < N ? P[i + 1] - P[i] : P[i] - P[i - 1]; f.y = 0; f.Normalize();
@@ -370,7 +376,7 @@ namespace Magistrala.EditorTools
                         double z = side < 0 ? lo[i] + inset : hi[i] - inset; float y = side < 0 ? yl[i] : yr[i];
                         var u = W.U(run[i].x, y, z);
                         var o = (W.U(run[i].x, 0, z + side) - W.U(run[i].x, 0, z)).normalized;
-                        if (Blocked(u)) { splits++; Close(); continue; }
+                        if (Blocked(u) || PrugaMost.OnSpan(run[i].x, z, 1)) { splits++; Close(); continue; }
                         P.Add(u); O.Add(o); G.Add(y + .16f);   // (the median soil: MedianKerbs FILL + 3 cm over the road)
                     }
                     Close();

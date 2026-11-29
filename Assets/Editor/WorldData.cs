@@ -207,7 +207,7 @@ namespace Magistrala.EditorTools
                 {
                     E[k] = BIG; if (float.IsNaN(m.gnd[k]) || D[k] > 1.5f * g.cell) continue;
                     double x = g.x0 + (k % n) * g.cell, z = g.z0 + (k / n) * g.cell;
-                    E[k] = 0; C[k] = (float)(Tiles.Height(x, z) - (m.gnd[k] - ModelTerrainStrip.UNDER));
+                    E[k] = 0; C[k] = (float)(Tiles.Height0(x, z) - (m.gnd[k] - ModelTerrainStrip.UNDER));
                 }
                 for (int pass = 0; pass < 2; pass++)
                 {
@@ -234,7 +234,13 @@ namespace Magistrala.EditorTools
 
         /// port of modelJunctions.ts modelTerrain: ground under / around a model (reach = terrain cell span); null = untouched
         public const double STRIP_UNDER = ModelTerrainStrip.UNDER, STRIP_BLEND = 3, STRIP_CORR = 25;
+        /// (through PrugaMost.Ground: the valley under the Kambelovac overpass and the railway's cut, 29. 11.)
         public static double? ModelTerrain(List<ModelJ> list, double x, double z, double reach, double ours, double under = 0.25)
+        {
+            var q = ModelTerrain0(list, x, z, reach, ours, under);
+            return q.HasValue ? PrugaMost.Ground(x, z, q.Value) : q;
+        }
+        static double? ModelTerrain0(List<ModelJ> list, double x, double z, double reach, double ours, double under)
         {
             // (unlike the TS loop that returns the first model in reach: squares overlap at the tile seams, so first look for the
             // asphalt under the point in ANY model, then blend towards the nearest one)
@@ -377,7 +383,9 @@ namespace Magistrala.EditorTools
         }
 
         /// ground height (game frame): the baked tiles' height, levelled under the sports pitches (GroundCover.Level)
-        public static double Height(double gx, double gz) => GroundCover.Level(gx, gz, Raw(gx, gz));
+        public static double Height(double gx, double gz) => PrugaMost.Ground(gx, gz, GroundCover.Level(gx, gz, Raw(gx, gz)));
+        /// the ground before PrugaMost (the model strips are fitted to it)
+        public static double Height0(double gx, double gz) => GroundCover.Level(gx, gz, Raw(gx, gz));
         /// baked ground height (game frame), bilinear on the 8 m grid; sea bed (-6) outside the data
         public static double Raw(double gx, double gz)
         {
