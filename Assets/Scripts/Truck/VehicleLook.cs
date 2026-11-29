@@ -106,6 +106,7 @@ namespace Magistrala
             }
             if (lampReflector) HeadReflectors(root);
             if (!NoDetail) Detail(root, detail, P);
+            if (lampReflector && Arg("-vozrear") != "0") RearLampOptics.Apply(root, glassSrc, id, owned); // rear covers and bulbs have different surface roles
             ContactShadow(root);
             if (lampReflector) VanProbe.Attach(root); // the player van's own (time-sliced) reflection probe, -vozprobe 0 = off
             Debug.Log($"[vozlook] {id}: lak {nPaint}, stakla {nGlass}, metal {nMetal}, plastika {nPlastic}, svjetla {nLamp}");
@@ -115,6 +116,7 @@ namespace Magistrala
         /// are renamed to TruckLights' L_* (Lights_Front head, Lights_Brake tail / brake, Lights_Reverse, Lights_Indicator L_blink)
         static string VanMaterial(Material m, string n)
         {
+            if (n.StartsWith("L_")) return n; // authored / already-normalized lamp names remain in the lamp path
             switch (n)
             {
                 case "Lights_Fog": m.name = "L_fog"; return "L_fog";
