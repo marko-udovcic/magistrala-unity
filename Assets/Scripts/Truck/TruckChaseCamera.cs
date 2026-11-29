@@ -30,7 +30,7 @@ public sealed class TruckChaseCamera : MonoBehaviour
         view = GetComponent<Camera>();
         view.nearClipPlane = 0.08f;
         // test switch: -kabina  start in the cab view (screenshots of the interior with -shot)
-        if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-kabina") >= 0) CabinView = true;
+        if (Magistrala.CliArgs.Has("-kabina")) CabinView = true;   // (also the editor's play-mode args)
         // test switch: -kabinayaw D  the head turned D degrees in the cab view (screenshots of the cab walls / bulkhead)
         int ky = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-kabinayaw");
         if (ky >= 0 && ky + 1 < System.Environment.GetCommandLineArgs().Length)

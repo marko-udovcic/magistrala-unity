@@ -153,8 +153,10 @@ namespace Magistrala
                     data.name = "Sunce (runtime)";
                     data.elements = new[]
                     {
-                        Flare(SRPLensFlareType.Circle, 0f, 1.0f, 9f, new Color(1f, .92f, .8f), .9f),
-                        Flare(SRPLensFlareType.Circle, 0f, .35f, 26f, new Color(1f, .85f, .7f), 1.6f),
+                        // (29. 11.: the glow was 9× / 26× the sun at .35 – a milky veil over the whole cab view at 08:00, the
+                        // darkest 5 % of the frame lifted from .17 to .32; now a tight glow and a faint broad halo)
+                        Flare(SRPLensFlareType.Circle, 0f, .7f, 5f, new Color(1f, .92f, .8f), .9f),
+                        Flare(SRPLensFlareType.Circle, 0f, .1f, 14f, new Color(1f, .85f, .7f), 2.2f),
                         Flare(SRPLensFlareType.Polygon, .55f, .07f, 2.2f, new Color(.7f, .85f, 1f), .5f),
                         Flare(SRPLensFlareType.Circle, 1.25f, .05f, 3.5f, new Color(1f, .8f, .6f), .6f),
                     };
@@ -164,7 +166,7 @@ namespace Magistrala
                     flare.scale = 1f; flare.attenuationByLightShape = false;
                 }
             }
-            float want = Live && !WeatherSystem.Raining && sun.intensity > .5f ? .45f : 0f;
+            float want = Live && !WeatherSystem.Raining && sun.intensity > .5f ? .35f : 0f;
             flareK = Mathf.MoveTowards(flareK, want, dt);
             flare.intensity = flareK;
             if (flare.enabled != flareK > 0) flare.enabled = flareK > 0;
