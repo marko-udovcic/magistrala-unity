@@ -220,14 +220,14 @@ namespace Magistrala.EditorTools
         }
 
         // ------------------------------------------------------------------ materials
-        static Material concrete, blue, bars, screen;
+        internal static Material concrete, blue, bars, screen;
         public static Material Concrete()
         {
             // Marko's approved concrete_wall_007 (Poly Haven CC0), clean light grey, ~3 m per repeat on the metre UVs below
             var m = WorldBuilder.Lit("MostBeton", new Color(.93f, .93f, .91f), .12f, 0, "PolyHaven/concrete_wall_007_d.jpg", "PolyHaven/concrete_wall_007_n.jpg", .5f);
             m.SetTextureScale("_BaseMap", new Vector2(.33f, .33f)); EditorUtility.SetDirty(m); return m;
         }
-        static void Mats()
+        internal static void Mats()
         {
             concrete = Concrete();
             blue = WorldBuilder.Lit("MostPlava", new Color(.09f, .29f, .66f), .5f, .35f);
@@ -262,7 +262,7 @@ namespace Magistrala.EditorTools
         }
 
         // ------------------------------------------------------------------ geometry
-        class Geo
+        internal class Geo
         {
             public readonly List<Vector3> v = new List<Vector3>(), n = new List<Vector3>(); public readonly List<Vector2> uv = new List<Vector2>();
             public readonly List<int>[] sub = { new List<int>(), new List<int>(), new List<int>(), new List<int>() };
@@ -329,7 +329,7 @@ namespace Magistrala.EditorTools
             }
             public int[] Used;
         }
-        const int CON = 0, BLUE = 1, BARS = 2, SCREEN = 3;
+        internal const int CON = 0, BLUE = 1, BARS = 2, SCREEN = 3;
 
         /// the procedural bridges / piers / stairs of model m as child "most" of its road object (local frame of the model)
         public static int Build(ModelJ m, GameObject go, Plan plan, List<ModelJ> models)
@@ -357,14 +357,14 @@ namespace Magistrala.EditorTools
             return mesh.triangles.Length / 3;
         }
 
-        static IEnumerable<(Vector3 c, float r, float h)> Columns(Pier p)
+        internal static IEnumerable<(Vector3 c, float r, float h)> Columns(Pier p)
         {
             float D = p.la >= 3.5f ? 1.0f : .7f, off = Mathf.Max(D / 2 + .15f, p.la / 2 - D / 2 - .2f);
             float capH = p.la >= 3.5f ? .9f : .6f, y0 = p.y0 - .4f, h = p.y1 - capH - y0;
             for (int s = -1; s <= 1; s += 2) yield return (p.c + p.a * off * s + Vector3.up * y0, D / 2, h);
         }
 
-        static void PierGeo(Geo g, Pier p)
+        internal static void PierGeo(Geo g, Pier p)
         {
             float D = p.la >= 3.5f ? 1.0f : .7f, capH = p.la >= 3.5f ? .9f : .6f;
             foreach (var (c, r, h) in Columns(p)) g.Cyl(CON, c, r, h + .02f, 16);
@@ -440,7 +440,7 @@ namespace Magistrala.EditorTools
 
         /// blue steel railing along a base line (cap top): posts ~every 2 m, hand rail 1.1 m, bottom rail, vertical bars; screen > 0:
         /// posts to that height, a framed wire mesh panel from 1.2 m to it
-        static void Railing(Geo g, Vector3[] line, float screen, bool foot)
+        internal static void Railing(Geo g, Vector3[] line, float screen, bool foot)
         {
             float H = 1.1f; float total = 0; for (int i = 0; i + 1 < line.Length; i++) total += Vector3.Distance(line[i], line[i + 1]);
             if (total < .5f) return;

@@ -185,6 +185,8 @@ namespace Magistrala.EditorTools
             var models = WorldData.Models(); LaneProfile.Clear();
             // the GLB tiles' single median rail gives way to the double guardrail along the whole D8 (D8Ograda.cs, ograde2 28. 11.)
             D8Ograda.Reset(); Debug.Log($"[d8ograda] {D8Ograda.FilterRails(models)} median section rails dropped");
+            PrugaMost.Reset(); Debug.Log($"[most] {PrugaMost.FilterRails(models)} section rails cut on the Kambelovac overpass");
+            Debug.Log($"[zid] {D8Zid.FilterRails(models)} section rails cut along the Gomilica retaining wall");
             var root = Root("Roads");
             Dir(GEN + "/Roads");
             var mats = RoadMats();
@@ -253,7 +255,7 @@ namespace Magistrala.EditorTools
                         bool dropColl = ov != null && ov.dropColl[t / 3];
                         if (ov != null && ov.drop[t / 3]) { if (coll && !dropColl) { ci.Add(cbase + gm.idx[t]); ci.Add(cbase + gm.idx[t + 2]); ci.Add(cbase + gm.idx[t + 1]); } continue; }
                         int a = gm.idx[t], b = gm.idx[t + 2], c = gm.idx[t + 1]; // reversed winding (z flip)
-                        if (gm.name == "guardrail" && D8Ograda.DropGlb(models, m, P[a], P[b], P[c])) continue;
+                        if (gm.name == "guardrail" && (D8Ograda.DropGlb(models, m, P[a], P[b], P[c]) || PrugaMost.DropGlb(m, P[a], P[b], P[c]) || D8Zid.DropGlb(m, P[a], P[b], P[c]))) continue;
                         int k = 0;
                         if (gm.name == "markings") k = 1;
                         else if (gm.name != "asphalt" && gm.col != null)
@@ -352,6 +354,10 @@ namespace Magistrala.EditorTools
             // the raised sidewalks on the D8's outer edges where the data has them, Štafilić → Sućurac (D8Plocnik.cs, 29. 11.)
             Debug.Log(D8Plocnik.Build(models, root.transform, mats[3], mats[5]));
             Debug.Log(D8Ograda.Build(models, root.transform, mats[8], railPhys));
+            // the D8 overpass over the railway at Kambelovac: decks, piers, ledges, guardrails, railings, the railway (PrugaMost.cs, 29. 11.)
+            Debug.Log(PrugaMost.Build(models, root.transform, mats[8], railPhys));
+            // the retaining wall with the guardrail on top, D8 north at Gomilica (D8Zid.cs, 29. 11.)
+            Debug.Log(D8Zid.Build(models, root.transform, mats[8], railPhys));
             AssetDatabase.SaveAssets();
             Debug.Log($"[Magistrala] roads: {models.Count} models, {tris} triangles");
         }
@@ -508,6 +514,7 @@ namespace Magistrala.EditorTools
                                     foreach (var m in near) if (!double.IsNaN(m.Surface(px, pz))) { on = true; break; }
                                     if (!on) solid = true;
                                 }
+                                solid |= PrugaMost.Lowered(gx, gz);   // the valley under the Kambelovac overpass (PrugaMost.cs)
                                 holes[r, c] = solid; if (!solid) nh++;
                             }
                         td.SetHoles(0, 0, holes);
@@ -726,6 +733,7 @@ namespace Magistrala.EditorTools
             Debug.Log(PalmRows.Apply(tr, models)); // palms / tamarisks on the riva promenades (PalmRows.cs, 28. 11.)
             Debug.Log(OleanderRows.Apply(tr, models)); // oleander shrubs: D8 median / verges, islands, Mapillary (OleanderRows.cs, 28. 11.)
             Debug.Log(VegetationClean.Apply(tr, models)); // final asphalt check includes every row/survey added above
+            Debug.Log(PrugaMost.Trees()); // none on the railway / in the overpass decks, the rest onto the lowered ground (PrugaMost.cs)
             Debug.Log(HedgeShell.Commit()); // the garden hedges' leaf modules of the last Build tile buildings (HedgeShell.cs)
             Debug.Log($"[Magistrala] trees: {total} (yard crowns kept {VegetationMask.YardKept}, dropped {VegetationMask.YardDropped})");
         }

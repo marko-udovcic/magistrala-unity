@@ -52,6 +52,7 @@ namespace Magistrala.EditorTools
             var open = new List<List<(double x, double lo, double hi)>>();
             foreach (var (x, zc, half) in cols)
             {
+                if (PrugaMost.OnSpan(x, zc)) continue;   // the overpass: an open gap between its two decks (PrugaMost.cs)
                 double lo = Edge(x, zc, zc - half - .3), hi = Edge(x, zc, zc + half + .3);
                 if (double.IsNaN(lo) || double.IsNaN(hi) || hi - lo < .9) continue;
                 var r = open.FirstOrDefault(q => x - q[q.Count - 1].x < 1.6 && Math.Abs((q[q.Count - 1].lo + q[q.Count - 1].hi) / 2 - (lo + hi) / 2) < 1);
