@@ -38,12 +38,13 @@ namespace Magistrala.EditorTools
 
         public static string Apply(Magistrala.TreeRenderer tr, List<ModelJ> models)
         {
+            bareCells = null;
             string path = WorldBuilder.GEN + "/trees.bytes"; if (!On || !File.Exists(path)) return "[vegetacija] clean: off";
-            int np = tr.meshes.Length; var h1 = new float[np]; var hedge = new bool[np]; var tall = new bool[np]; var rock = new bool[np];
+            int np = tr.meshes.Length; var h1 = new float[np]; var hedge = new bool[np]; var tall = new bool[np]; var rock = new bool[np]; var crown = new float[np];
             for (int p = 0; p < np; p++)
             {
                 var m = tr.meshes[p]; if (!m) continue; string n = m.name.ToLowerInvariant() + " " + Mat(tr, p);
-                h1[p] = m.bounds.size.y; hedge[p] = n.Contains("zivica"); rock[p] = n.Contains("rock");
+                h1[p] = m.bounds.size.y; hedge[p] = n.Contains("zivica"); rock[p] = n.Contains("rock"); crown[p] = Mathf.Max(m.bounds.extents.x, m.bounds.extents.z);
                 tall[p] = n.Contains("cypress") || n.Contains("pine");   // crown high above a road user's eye (cypress, our / package pines, pinija)
             }
             var bays = new List<(Vector2 c, Vector2 d, float hl, float hw)>();
@@ -63,7 +64,7 @@ namespace Magistrala.EditorTools
             mapillary.UnionWith(OleanderRows.Added());   // the oleander.json shrubs (OleanderRows.cs: placed on the ground, off the asphalt)
             var survey = Drvoredi.BandTest();   // the surveyed streets' plants are placed as surveyed (Drvoredi.cs)
             var b = File.ReadAllBytes(path); var outB = new List<byte>(b.Length);
-            int road = 0, mouth = 0, bay = 0, hard = 0, steep = 0, thin = 0, moved = 0, kept = 0;
+            int road = 0, mouth = 0, bay = 0, hard = 0, bare = 0, steep = 0, thin = 0, moved = 0, kept = 0;
             for (int o = 0; o + 24 <= b.Length; o += 24)
             {
                 var u = new Vector3(BitConverter.ToSingle(b, o), BitConverter.ToSingle(b, o + 4), BitConverter.ToSingle(b, o + 8));
@@ -78,6 +79,7 @@ namespace Magistrala.EditorTools
                 if (GustaVegetacija.NearAsphalt(models, x, z, sd, r) || StreetsBuilder.Covered(x, z, r)) { road++; continue; }
                 if (tree && !tall[p] && sd < 6 && junctions.Any(m => Math.Abs(x - m.x) < 30 && Math.Abs(z - m.z) < 30) && GustaVegetacija.NearAsphalt(models, x, z, sd, 6)) { mouth++; continue; }
                 if (GroundCover.Hard(x, z, tree ? 2 : .5)) { hard++; continue; }
+                if (tree && crown[p] * s >= 1 && Bare(x, z, Mathf.Max(1.5f, crown[p] * s))) { bare++; continue; }
                 if (InBay(bays, new Vector2(u.x, u.z))) { bay++; continue; }
                 float dk = Vector2.Distance(g, KONJANIK);
                 if (dk < K_OUT && !hedge[p])
@@ -95,7 +97,34 @@ namespace Magistrala.EditorTools
             }
             File.WriteAllBytes(path, outB.ToArray()); AssetDatabase.ImportAsset(path);
             return $"[vegetacija] clean: kept {kept} in the boxes; dropped road {road}, junction mouth {mouth}, car park {hard}, bay {bay}, " +
-                   $"embankment {steep}, konjanik thinning {thin}; moved onto the ground {moved}";
+                   $"embankment {steep}, konjanik thinning {thin}, bare ground on the orthophoto {bare}; moved onto the ground {moved}";
+        }
+
+        // ---- ortofix (29. 11.): Assets/Editor/stabla-orto-golo.json (Tools/orto/ortofix.py): 2 m cells, inside the audit's "trees on
+        // bare ground" areas (olive groves of Gomilica / Sućurac ...), where the DOF 2025./26. orthophoto shows no vegetation in the cell
+        // and its 8 neighbours. A tree goes only when every cell under its crown (r >= 1.5 m) is such a cell: doubtful ones stay.
+        public const string BARE_PATH = "Assets/Editor/stabla-orto-golo.json";
+        public static bool BareOn = true;
+        static HashSet<long> bareCells;
+        static long CellKey(int i, int j) => ((long)i << 32) ^ (uint)j;
+        static bool Bare(double x, double z, float r)
+        {
+            if (!BareOn) return false;
+            if (bareCells == null)
+            {
+                bareCells = new HashSet<long>();
+                if (File.Exists(BARE_PATH))
+                    foreach (var kv in MiniJson.O(MiniJson.O(MiniJson.Parse(File.ReadAllText(BARE_PATH)))["rows"]))
+                    {
+                        int j = int.Parse(kv.Key); var runs = MiniJson.L(kv.Value);
+                        for (int k = 0; k + 1 < runs.Count; k += 2) for (int i = (int)MiniJson.D(runs[k]); i <= (int)MiniJson.D(runs[k + 1]); i++) bareCells.Add(CellKey(i, j));
+                    }
+            }
+            if (bareCells.Count == 0) return false;
+            for (int j = (int)Math.Floor((z - r) / 2); j <= (int)Math.Floor((z + r) / 2); j++)
+                for (int i = (int)Math.Floor((x - r) / 2); i <= (int)Math.Floor((x + r) / 2); i++)
+                    if (!bareCells.Contains(CellKey(i, j))) return false;
+            return true;
         }
 
         /// the prototype's first material name (the tinted copies carry their kind: _crnika, _tamni, _zivica)

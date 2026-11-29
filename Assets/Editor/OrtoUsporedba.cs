@@ -23,7 +23,8 @@ namespace Magistrala.EditorTools
             mat = mat ?? "";
             bool asph = mat.StartsWith("Asphalt") || mat.StartsWith("Paint") || mat == "DeckConcrete";
             bool paved = mat.StartsWith("StreetWalk") || mat == "StreetCourt" || mat.StartsWith("Ceste_") || mat.StartsWith("Riva") ||
-                         mat == "LukobranBeton" || mat == "SalonParkiraliste" || mat == "D8SljunakBijeli";
+                         mat == "LukobranBeton" || mat == "SalonParkiraliste" || mat == "D8SljunakBijeli" ||
+                         mat == "teren-beton";   // GroundCover concrete (courts, the ortofix concrete yards)
             switch (group)
             {
                 case "Roads": return asph ? 0 : (paved ? 2 : -1);
