@@ -46,6 +46,7 @@ namespace Magistrala.EditorTools
             public double L => cum[cum.Length - 1];
             // streets outside the models (OutsideStreets): end trims at a through road that was not split, the models at the ends
             public bool outside, noPaint; public double trimA, trimB, mhwA = double.NaN, mhwB = double.NaN; public ModelJ mA, mB; public long splitOf = -1;
+            public HashSet<long> from; // the graph.json edge ids a junction override's addEdges replaced (removeEdges of the same entry, transitively)
             public E Clone() { var c = (E)MemberwiseClone(); c.spans = new List<(string, double, double)>(spans); return c; }
         }
         class Spec { public double laneW, medianHalf, innerStrip, shoulder, halfWidth, edgeLine; public int lanes; public bool dual, oneway, barriers; }
@@ -150,7 +151,9 @@ namespace Magistrala.EditorTools
             foreach (var o in Lst("nodes")) { var d = MiniJson.O(o); ReadNode(d, ns[(long)MiniJson.D(d["id"])]); }
             foreach (var o in Lst("addNodes")) { var n = ReadNode(MiniJson.O(o)); ns[n.id] = n; }
             foreach (var o in Lst("edges")) { var d = MiniJson.O(o); ReadEdge(d, es[(long)MiniJson.D(d["id"])]); }
-            foreach (var o in Lst("addEdges")) { var e = ReadEdge(MiniJson.O(o), null); es[e.id] = e; }
+            var anc = new HashSet<long>();
+            foreach (var o in Lst("removeEdges")) { long r = (long)MiniJson.D(o); anc.Add(r); if (es[r].from != null) anc.UnionWith(es[r].from); }
+            foreach (var o in Lst("addEdges")) { var e = ReadEdge(MiniJson.O(o), null); es[e.id] = e; if (anc.Count > 0) e.from = new HashSet<long>(anc); }
             foreach (var o in Lst("removeEdges")) es.Remove((long)MiniJson.D(o));
             return true;
         }
@@ -987,8 +990,11 @@ namespace Magistrala.EditorTools
             // only (SideClear: the far side of a T runs on), other streets / driveways at the kerb, the footway narrowed to the
             // footprints / guardrails (dropped under 1 m), runs under 8 m dropped; lowered kerbs (2 cm) at the run ends
             bool walkEdge = sidewalkEdge && !IsD8(e) && e.type != "motorway" && e.type != "ramp";
+            // per-side data overrides (StreetsSidewalkOverrides.cs): they decide before the built-up filter; unlisted = as before
+            var ov = e.spur == null && !d8 && !IsD8(e) && e.type != "motorway" ? SwFor(ei) : null;
+            bool baseWalk = walkEdge; walkEdge = walkEdge || ov != null; if (ov != null) swOvUsedEdges++;
             int NS = walkEdge ? Math.Max(2, (int)Math.Ceiling(L / 2) + 1) : 0; double DS = NS > 1 ? L / (NS - 1) : 1;
-            var swOk = new bool[2][]; var swW = new double[2][]; var swK = new double[2][]; var swCap = new bool[2][];
+            var swOk = new bool[2][]; var swW = new double[2][]; var swK = new double[2][]; var swCap = new bool[2][]; var swIv = new SwIv[2][]; var swKF = new double[2][];
             // built-up: a building on either side (a street through a village has its footways on both sides, also along a car park)
             var builtAny = new bool[NS];
             for (int k = 0; k < NS && walkEdge; k++)
@@ -1001,28 +1007,41 @@ namespace Magistrala.EditorTools
                 foreach (int side in new[] { -1, 1 })
                 {
                     int si = side < 0 ? 0 : 1;
-                    var ok = new bool[NS]; var stop = new bool[NS]; var wd = new double[NS];
+                    var ok = new bool[NS]; var stop = new bool[NS]; var wd = new double[NS]; var ivK = new SwIv[NS]; var act = new bool[NS];
                     double cA = SideClear(ei, true, side), cB = SideClear(ei, false, side);
                     for (int k = 0; k < NS; k++)
                     {
                         double s = k * DS; var F = FrameAt(s); double w = Shape(s).w;
                         double rx = F.rx * side, rz = F.rz * side, ex = F.x + rx * w, ez = F.z + rz * w;
-                        if (e.oneway && side != 1) { stop[k] = true; continue; }
+                        var iv = ivK[k] = ov?.side[si].At(s);
+                        if (iv?.kind == "none") iv = null; // ("none": decided as before, cut below — the runs beside it keep their length / ramps)
+                        act[k] = iv != null;
+                        if (iv == null && !baseWalk) continue; // (an edge with no sidewalks of its own: only the listed spans)
+                        if (e.oneway && side != 1 && iv == null) { stop[k] = true; continue; }
                         // (neutral: outside the area, a furniture tile, cut away by a model — the run ends there without a ramp)
                         if (!InArea(F.x, F.z) || inFurnTile(F.x, F.z) || (!e.outside && mc != null && CutAway(mc, ei, Math.Max(0, s - 1), Math.Min(L, s + 1)))) continue;
                         if ((cA > 0 && s < cA) || (cB > 0 && s > L - cB) || Blocked(F, side * (w + .25), 1.1) || Blocked(F, side * (w + 1.3), .5)) { stop[k] = true; continue; }
-                        wd[k] = FitWidth(ex, ez, rx, rz); if (wd[k] <= 0) { stop[k] = true; continue; }
+                        wd[k] = iv == null ? FitWidth(ex, ez, rx, rz) : iv.kind == "kerb_only" ? .18 : FitWidthTo(ex, ez, rx, rz, iv.w); if (wd[k] <= 0) { stop[k] = true; continue; }
                         ok[k] = true;
                     }
-                    for (int k = 0; k < NS; k++) if (ok[k] && !bu[k]) { ok[k] = false; stop[k] = true; }
+                    for (int k = 0; k < NS; k++) if (ok[k] && !bu[k] && !act[k]) { ok[k] = false; stop[k] = true; }
                     for (int k = 0; k < NS;)
                     {
                         if (!ok[k]) { k++; continue; }
                         int k0 = k; while (k < NS && ok[k]) k++;
-                        if ((k - 1 - k0) * DS < 8) for (int q = k0; q < k; q++) { ok[q] = false; stop[q] = true; }
+                        bool listed = false; for (int q = k0; q < k; q++) if (act[q]) listed = true;
+                        if ((k - 1 - k0) * DS < (listed ? 2 : 8)) for (int q = k0; q < k; q++) { ok[q] = false; stop[q] = true; }
                     }
-                    var w2 = new double[NS]; var kh = new double[NS]; var cap = new bool[NS];
-                    for (int k = 0; k < NS; k++) { double mw = wd[k]; if (k > 0 && ok[k - 1]) mw = Math.Min(mw, wd[k - 1]); if (k + 1 < NS && ok[k + 1]) mw = Math.Min(mw, wd[k + 1]); w2[k] = mw; }
+                    // "none" cut out: a run meeting it ends at full height with a cap (neutral), as at the area's edge
+                    for (int k = 0; k < NS; k++) if (ivK[k]?.kind == "none" && ok[k]) ok[k] = false;
+                    for (int k = 0; k < NS && ov != null;) // (a lone sample left beside it: dropped, no sliver)
+                    {
+                        if (!ok[k]) { k++; continue; }
+                        int k0 = k; while (k < NS && ok[k]) k++;
+                        if (k - k0 == 1 && !act[k0]) ok[k0] = false;
+                    }
+                    var w2 = new double[NS]; var kh = new double[NS]; var cap = new bool[NS]; var kf = new double[NS];
+                    for (int k = 0; k < NS; k++) { double mw = wd[k]; if (k > 0 && ok[k - 1] && ivK[k - 1] == ivK[k]) mw = Math.Min(mw, wd[k - 1]); if (k + 1 < NS && ok[k + 1] && ivK[k + 1] == ivK[k]) mw = Math.Min(mw, wd[k + 1]); w2[k] = mw; }
                     bool openA = cA == 0 && degA >= 2, openB = cB == 0 && degB >= 2;
                     for (int k = 0; k < NS;)
                     {
@@ -1031,10 +1050,16 @@ namespace Magistrala.EditorTools
                         // a run end at a stop (junction corner, driveway, field, wall, dead end): lowered kerb; at a neutral sample or an
                         // edge end that runs on into the next edge: full height (+ an end cap where nothing continues)
                         bool rampA = k0 == 0 ? !openA : stop[k0 - 1], rampB = k1 == NS - 1 ? !openB : stop[k1 + 1];
-                        for (int q = k0; q <= k1; q++) { double d = Math.Min(rampA ? (q - k0) * DS : 1e9, rampB ? (k1 - q) * DS : 1e9); var pt = PointAt(ei,q*DS); kh[q] = CesteCrossings.KerbHeight(pt.x,pt.z,.02 + .13 * Smooth(d / 1.5)); }
+                        for (int q = k0; q <= k1; q++)
+                        {
+                            double d = Math.Min(rampA ? (q - k0) * DS : 1e9, rampB ? (k1 - q) * DS : 1e9); var pt = PointAt(ei,q*DS);
+                            if (!act[q]) { kh[q] = CesteCrossings.KerbHeight(pt.x,pt.z,.02 + .13 * Smooth(d / 1.5)); kf[q] = .15; continue; }
+                            double full = Math.Max(.01, ivK[q].k), lo = Math.Min(.02, full); // (0 = flush: 1 cm, the faces kept)
+                            kh[q] = CesteCrossings.KerbHeight(pt.x, pt.z, lo + (full - lo) * Smooth(d / 1.5)); kf[q] = full;
+                        }
                         cap[k0] = !(k0 == 0 && openA); cap[k1] = !(k1 == NS - 1 && openB);
                     }
-                    swOk[si] = ok; swW[si] = w2; swK[si] = kh; swCap[si] = cap;
+                    swOk[si] = ok; swW[si] = w2; swK[si] = kh; swCap[si] = cap; swIv[si] = ivK; swKF[si] = kf;
                 }
 
             for (int i = 0; i + 1 < n; i++)
@@ -1087,31 +1112,42 @@ namespace Magistrala.EditorTools
                     G S(double f, double du, double dy) { var a = Pos(A, side * (wA + du), wA, dy); var b = Pos(B, side * (wB + du), wB, dy); return new G(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, a.z + (b.z - a.z) * f); }
                     var br = new List<double> { A.s };
                     for (int k = (int)Math.Floor(A.s / DS) + 1; k * DS < B.s - 1e-6; k++) if (k * DS > A.s + 1e-6) br.Add(k * DS);
-                    br.Add(B.s);
+                    var obr = new List<double>(); // (the exact override boundaries: no interpolation across a change)
+                    if (ov != null) foreach (var b in ov.side[si].at) if (b > A.s + 1e-6 && b < B.s - 1e-6) { obr.Add(b); br.Add(b); }
+                    br.Add(B.s); br.Sort();
                     double span = B.s - A.s; bool drew = false;
                     var tg = Vector3.Normalize(new Vector3((float)(B.x - A.x), 0, (float)(-(B.z - A.z))));
                     for (int p = 0; p + 1 < br.Count; p++)
                     {
                         double sa = br[p], sb = br[p + 1]; int k0 = Math.Max(0, Math.Min(NS - 2, (int)Math.Floor((sa + sb) / 2 / DS))), k1 = k0 + 1;
                         double fa = (sa - A.s) / span, fb = (sb - A.s) / span;
-                        if (ok[k0] && ok[k1])
+                        // the piece's override state; a sample on the other side of a boundary stands in with this side's sample
+                        var ivP = ov?.side[si].At((sa + sb) / 2); var ivs = swIv[si];
+                        if (ivP?.kind == "none") continue; // (no footway, no kerb, no gravel)
+                        int q0 = k0, q1 = k1;
+                        if (ov != null) { bool i0 = ivs[k0] == ivP, i1 = ivs[k1] == ivP; if (!i0 && !i1) continue; if (!i0) q0 = k1; if (!i1) q1 = k0; }
+                        if (ok[q0] && ok[q1])
                         {
                             double ta = Math.Max(0, Math.Min(1, (sa - k0 * DS) / DS)), tb = Math.Max(0, Math.Min(1, (sb - k0 * DS) / DS));
                             var sw = swW[si]; var kh = swK[si];
-                            double Wa = sw[k0] + (sw[k1] - sw[k0]) * ta, Wb = sw[k0] + (sw[k1] - sw[k0]) * tb, Ka = kh[k0] + (kh[k1] - kh[k0]) * ta, Kb = kh[k0] + (kh[k1] - kh[k0]) * tb;
+                            double Wa = sw[q0] + (sw[q1] - sw[q0]) * ta, Wb = sw[q0] + (sw[q1] - sw[q0]) * tb, Ka = kh[q0] + (kh[q1] - kh[q0]) * ta, Kb = kh[q0] + (kh[q1] - kh[q0]) * tb;
                             double ba = Math.Min(.02, Ka * .25), bb = Math.Min(.02, Kb * .25);
                             Quad(MAT_KERB, S(fa, 0, 0), S(fb, 0, 0), S(fb, 0, Kb-bb), S(fa, 0, Ka-ba), -outA, Drop.OnModel, false);
                             const double arc = .2928932188; // quarter-circle, two facets (r = 2 cm)
                             Quad(MAT_KERB, S(fa, 0, Ka-ba), S(fb, 0, Kb-bb), S(fb, bb*arc, Kb-bb*arc), S(fa, ba*arc, Ka-ba*arc), (Vector3.up-outA*2.4142f).normalized, Drop.OnModel, false);
                             Quad(MAT_KERB, S(fa, ba*arc, Ka-ba*arc), S(fb, bb*arc, Kb-bb*arc), S(fb, bb, Kb), S(fa, ba, Ka), (Vector3.up*2.4142f-outA).normalized, Drop.OnModel, false);
                             Quad(MAT_KERB, S(fa, ba, Ka), S(fb, bb, Kb), S(fb, KW, Kb), S(fa, KW, Ka), Vector3.up, Drop.OnModel, false);
-                            Quad(MAT_WALK, S(fa, KW, Ka), S(fb, KW, Kb), S(fb, Wb, Kb), S(fa, Wa, Ka), Vector3.up, Drop.OnModel, false);
+                            if (Wa > KW + 1e-3 || Wb > KW + 1e-3) Quad(MAT_WALK, S(fa, KW, Ka), S(fb, KW, Kb), S(fb, Wb, Kb), S(fa, Wa, Ka), Vector3.up, Drop.OnModel, false);
                             Quad(MAT_KERB, S(fa, Wa, Ka), S(fb, Wb, Kb), S(fb, Wb, -.4), S(fa, Wa, -.4), outA, Drop.OnModel, false);
                             Quad(-1, S(fa, 0, Ka), S(fb, 0, Kb), S(fb, Wb, Kb), S(fa, Wa, Ka), Vector3.up, Drop.OnModel, true);
                             // end caps where the run stops
                             if (ta < 1e-6 && swCap[si][k0] && (k0 == 0 || !ok[k0 - 1])) Quad(MAT_KERB, S(fa, 0, 0), S(fa, Wa, -.4), S(fa, Wa, Ka), S(fa, 0, Ka), -tg, Drop.OnModel, false);
                             if (tb > 1 - 1e-6 && swCap[si][k1] && (k1 == NS - 1 || !ok[k1 + 1])) Quad(MAT_KERB, S(fb, 0, 0), S(fb, Wb, -.4), S(fb, Wb, Kb), S(fb, 0, Kb), tg, Drop.OnModel, false);
-                            var c0 = S(fa, Wa / 2, 0); var c1 = S(fb, Wb / 2, 0); CountWalk(walkOurs, c0.x, c0.z, Math.Sqrt(Sq(c1.x - c0.x) + Sq(c1.z - c0.z)));
+                            // caps at an override boundary (the next span: none, another width, or a stop)
+                            if (obr.Contains(sa)) Quad(MAT_KERB, S(fa, 0, 0), S(fa, Wa, -.4), S(fa, Wa, Ka), S(fa, 0, Ka), -tg, Drop.OnModel, false);
+                            if (obr.Contains(sb)) Quad(MAT_KERB, S(fb, 0, 0), S(fb, Wb, -.4), S(fb, Wb, Kb), S(fb, 0, Kb), tg, Drop.OnModel, false);
+                            if (Wa > KW + 1e-3) { var c0 = S(fa, Wa / 2, 0); var c1 = S(fb, Wb / 2, 0); CountWalk(walkOurs, c0.x, c0.z, Math.Sqrt(Sq(c1.x - c0.x) + Sq(c1.z - c0.z))); }
+                            swPieces.Add((ei, si, sa, sb, (Wa + Wb) / 2, Ka, Kb, swKF[si][q0]));
                             drew = true;
                         }
                         else if (verge)
@@ -1127,7 +1163,7 @@ namespace Magistrala.EditorTools
                 }
                 if (any)
                 {
-                    segsDrawn++; kmDrawn += (B.s - A.s) / 1000;
+                    segsDrawn++; kmDrawn += (B.s - A.s) / 1000; if (kind == null) swRibbon.Add((ei, A.s, B.s));
                     var ca = Pos(A, 0, wA, 0); var cb = Pos(B, 0, wB, 0);
                     Carve(ca.x, ca.z, Math.Min(ca.y, Pos(A, -wA, wA, 0).y), cb.x, cb.z, Math.Min(cb.y, Pos(B, -wB, wB, 0).y), Math.Max(wA, wB) + 1.6);
                     // (the snap can tilt the cross-section: the lower edge's height is used)
@@ -1580,7 +1616,7 @@ namespace Magistrala.EditorTools
             MainScene.Ensure(); Physics.SyncTransforms();
             var sw = System.Diagnostics.Stopwatch.StartNew();
             var log = new List<string>();
-            log.Add(LoadGraph()); LoadModels(); log.Add(ApplyOutside()); ModelCuts(); log.Add($"{endSnaps} street ends snapped onto the model road they start at"); approaches = 0; approachSkipped = 0; log.Add($"{endHeights} street ends brought to the model paving they leave (max {endHeightMax:F2} m)");
+            log.Add(LoadGraph()); LoadModels(); log.Add(ApplyOutside()); log.Add(LoadSidewalkOverrides()); SwResetExport(); ModelCuts(); log.Add($"{endSnaps} street ends snapped onto the model road they start at"); approaches = 0; approachSkipped = 0; log.Add($"{endHeights} street ends brought to the model paving they leave (max {endHeightMax:F2} m)");
             CesteCrossings.Load(WorldData.Models());
             log.Add(LoadFeet()); walkOurs = new Dictionary<string, double>();
             modelNodes = new HashSet<long>(models.SelectMany(m => m.nodes));
@@ -1597,8 +1633,10 @@ namespace Magistrala.EditorTools
             }
             for (int ni = 0; ni < nodes.Count; ni++) BuildJunction(ni);
             BuildCourts(log); log.Add($"{approaches} street approaches drawn up to a model's paving, {approachSkipped} left as before (ramp / short edge / paving not level across) (ceste-pregled 2)");
+            log.Add($"sidewalk overrides used on {swOvUsedEdges} street parts ({swOvClamped} samples narrowed to a footprint / guardrail)");
             log.Add(BuildModelWalks());
             log.Add(WalkStats());
+            log.Add(WriteSidewalkExport());
             FindClosures();
 
             var root = WorldBuilder.Root("Streets");
