@@ -209,13 +209,12 @@ namespace Magistrala.EditorTools
             {
                 season = sz; Avatars = Pool(sz);
                 var d = LayoutOne(out string l);
-                // the same face (a Renderpeople character in any variant, or the same avatar) never within TWIN_M of itself: the later
+                // the same face (a Renderpeople character in any variant, or the same avatar) never twice on the riva: the later
                 // one is left out (winter: a smaller wardrobe -> fewer people on the riva, as in real December)
                 var kept = new List<Osoba>(); int dropped = 0;
                 foreach (var o in d.people)
                 {
-                    var pos = new Vector3(o.x, 0, o.z); bool walker = o.path >= 0;
-                    if (kept.Any(k => Face(k.avatar) == Face(o.avatar) && (walker || k.path >= 0 || (new Vector3(k.x, 0, k.z) - pos).magnitude < TWIN_M))) { dropped++; continue; }
+                    if (kept.Any(k => Face(k.avatar) == Face(o.avatar))) { dropped++; continue; } // ljudi2: never twice on this riva (165 m: everyone is in sight)
                     kept.Add(o);
                 }
                 d.people = kept.ToArray(); l += $"\n  isto lice preblizu: {dropped} izostavljeno -> {kept.Count} ljudi";

@@ -1544,28 +1544,6 @@
                     "dir": 1
                 },
                 {
-                    "avatar": "rp_eric_a",
-                    "state": "m_gestic_talk_relaxed_01",
-                    "x": -3636.54638671875,
-                    "y": 2.228733539581299,
-                    "z": -719.9630126953125,
-                    "yaw": 63.4136962890625,
-                    "pitch": 0.0,
-                    "footDrop": 0.0,
-                    "spine": 0.0,
-                    "knee": 0.0,
-                    "footFwd": 0.0,
-                    "footUp": 0.0,
-                    "speed": 1.0120501518249512,
-                    "phase": 0.5654086470603943,
-                    "walk": 0.0,
-                    "phone": false,
-                    "path": -1,
-                    "along": 0.0,
-                    "lane": 0.0,
-                    "dir": 1
-                },
-                {
                     "avatar": "MH_Ribar",
                     "state": "m_idle_look_around_01",
                     "x": -3694.0,
