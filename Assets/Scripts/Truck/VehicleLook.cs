@@ -15,6 +15,8 @@ namespace Magistrala
         struct Profile { public float paintRough, coat, coatRough, boxCoat, glassA, glassRough, paintN, grime; public Color glassTint, white; }
         static Profile For(string id) => id switch
         {
+            // Zdravko's clean black sedan; keep the authored black texture and a softer clear coat.
+            "zdravko" => new Profile { paintRough = .25f, coat = .55f, coatRough = .12f, boxCoat = .45f, glassA = .3f, glassRough = .03f, glassTint = new Color(.012f, .016f, .02f), paintN = .25f, grime = .25f, white = new Color(.012f, .014f, .018f) },
             // Mate's old L3H2 van: the paint has lost its gloss (chalky white, a thin worn coat), dings, dirty sills
             "galebl3h2" => new Profile { paintRough = .4f, coat = .1f, coatRough = .3f, boxCoat = .3f, glassA = .3f, glassRough = .05f, glassTint = new Color(.03f, .034f, .034f), paintN = .55f, grime = 1f, white = new Color(.80f, .80f, .77f) },
             // the firm's van: a clean modern white under a satin-glossy coat. kombi3 (29. 11., Marko: dark blotches on the bonnets,
@@ -51,6 +53,11 @@ namespace Magistrala
                     string n = m.name.Replace(" (Instance)", "");
                     if (PlayerTruck.Modern(id)) n = VanMaterial(m, n);
                     if (n.StartsWith("L_")) nLamp++;
+                    if (id == "zdravko" && n.StartsWith("L_"))
+                    {
+                        // Parked, ignition off: coloured optical surfaces, no lamp emission.
+                        m.SetColor(Emis, Color.black); m.SetFloat(Rough, .14f); m.SetFloat(Metal, .2f);
+                    }
                     if (n == "L_head" && lampReflector)
                     {
                         // the bulbs / projector lens inside the bowls: no AO either; clear glass (grey, glossy) rather than flat

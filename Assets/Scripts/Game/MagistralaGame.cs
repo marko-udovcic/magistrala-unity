@@ -119,6 +119,7 @@ namespace Magistrala.Game
             bool placed = !Has("-autopilot") && Arg("-tp") == null && !Has("-bench");
             if (placed) PlaceAtWarehouse();
             ChooseVehicle(placed);
+            SetupZdravko();
             if (placed) RestoreFromSave();
             if (S.wpOn) SetWaypoint(new Vector3(S.wpX, 0, S.wpZ), false);
             if (Arg("-kartaoznaka") is string ko)
