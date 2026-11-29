@@ -1,0 +1,27 @@
+{
+    "model": {
+        "name": "Skladiste",
+        "hall": true,
+        "cx": 0.0,
+        "cz": -0.000003814697265625,
+        "len": 25.002784729003908,
+        "wid": 25.000015258789064,
+        "ax": 1.0,
+        "az": 0.0,
+        "height": 8.55000114440918,
+        "fill": 0.943291962146759,
+        "frontX": 0.0,
+        "frontZ": 1.0,
+        "tris0": 13555,
+        "tris1": 4678,
+        "tris2": 1450,
+        "layers": 5
+    },
+    "looks": [
+        "_a",
+        "_b",
+        "_c",
+        "_d"
+    ],
+    "note": "SkladisteHale.Bake: model frame (unity xz), front = the doors' gable"
+}

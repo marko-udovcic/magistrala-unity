@@ -183,6 +183,18 @@ preko MakeHuman odjeće): **Cotton Jersey** — https://polyhaven.com/a/cotton_j
 - **Zdravkov crni sedan** (`Assets/Resources/Vehicles/ZdravkoSedan/zdravko-lod{0,1,2}.glb`): izvorna geometrija „Mercedes S-Class W222 AMG”, CGTrader, Royalty Free (potvrđeno 29. 11. 2026.; izvor i bilješka licence u `BalkanDriver/assets-src/zdravko-mecka/`). Izmijenjeno: uklonjene oznake proizvođača, bez izmišljene marke, nova maska, svjetla, kotači, materijali, vlastite teksture kože/drva/guma/crnog laka i tablica, tri LOD-a. Nove geometrijske dorade i teksture su vlastiti rad (CC0); izvedena izvorna geometrija ostaje pod CGTrader licencom. Izvorne foto-teksture nisu korištene. Tablice „ST ZDRAVI”: D-DIN Condensed Bold (Datto, SIL OFL 1.1) i postojeći grb igre Magistrala (vlastiti crtež, nije službeni splitski/državni grb). Detalji: izvorni `CREDITS.md` uz asset.
 - **"L4H1 truck isothermal van"** iz paketa **"30 Big collection of commercial vehicles"** (CGTrader) — Royalty Free — **izmijenjeno**: novi materijali, livreja firme, tablice, instrumenti, ručica mjenjača, razdvojeni kotači / vrata / volan / brisači, otvoren stražnji zid sanduka, smanjeni okovi i gume, LOD-ovi. Igračev kamion firme (`Assets/Resources/Vehicles/KombiL4H1/`, izvor `BalkanDriver/assets-src/kombi-l4h1/`, dorada za Unity `Tools/kombi-l4h1/`).
 
+- **Skladište „WSE_11”** (industrijska hala 25 × 26,5 × 8,55 m, LOD0–3, PBR teksture) — CGTrader, besplatni model,
+  **Royalty Free licenca** (korištenje u igri dopušteno; Marko potvrdio 29. 11. 2026). **Izmijenjeno**: uklonjena naljepnica s natpisom,
+  teksture smanjene na 1024, LOD0 i LOD2 zapečeni u jedan teksturni niz, četiri boje fasade, zamjena opeke betonom.
+  Izvor `BalkanDriver/assets-src/skladiste-wse11/`, u igri `Assets/Models/Paket/Izvor/skladiste-wse11.glb` → `Assets/Models/Paket/Skladiste*`
+  (`Assets/Editor/SkladisteHale.cs`).
+
+## Zgrade: <PRIJATELJ – ime> (ručno modelirano, s dopuštenjem)
+- Tri ručno modelirane zgrade (Haki – prizemni kafić/trgovina s nadstrešnicama; Snobiro – peterokatnica s ravnim krovom i dućanima u prizemlju;
+  Rackog – četverokatnica s kosim krovom i balkonima), korištene uz dopuštenje autora. **Izmijenjeno**: uklonjeni natpisi i reklame, LOD1/LOD2,
+  klase materijala zamijenjene našim Poly Haven teksturama (žbuka, crijep, beton) × izvorna boja. Izvor `BalkanDriver/assets-src/zgrade-prijatelj/`,
+  u igri `Assets/Models/Prijatelj/*.glb` → `Assets/Models/Paket/Prijatelj*` (`Assets/Editor/PrijateljZgrade.cs`).
+
 ## Unity paketi
 - glTFast (com.unity.cloud.gltfast), URP, Input System, Pipeline — Unity Technologies
 
