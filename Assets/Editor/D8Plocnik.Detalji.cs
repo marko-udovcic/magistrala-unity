@@ -78,7 +78,7 @@ namespace Magistrala.EditorTools
             void Manhole(int r, int i)
             {
                 var run = secs[r].r; if (run.low[i] > .1f) return; var g = W.G(run.p[i]); if (!Free("m", g, 12)) return;
-                var c = run.p[i] + run.n[i] * (KW + (WID - KW - OKW) * .5f); c.y = secs[r].top[i];
+                var c = run.p[i] + run.n[i] * (KW + (run.w - KW - OKW) * .5f); c.y = secs[r].top[i];
                 Disc(A(c), 0, c, .32f, .012f); used.Add(("m", g)); NManhole++;
             }
             void Grate(int r, int i)
@@ -91,7 +91,7 @@ namespace Magistrala.EditorTools
             {
                 var run = secs[r].r; var g = W.G(run.p[i]); if (!Free("c", g, 3.5f)) return;
                 var t = Tan(run, i); var n = run.n[i];
-                var c = run.p[i] + n * (WID + .3f); c.y = secs[r].s[i][6].y + .12f;   // the bank's foot behind the sidewalk
+                var c = run.p[i] + n * (run.w + .3f); c.y = secs[r].s[i][6].y + .12f;   // the bank's foot behind the sidewalk
                 // (on the ground there: drop it)
                 if (Physics.Raycast(c + Vector3.up * 2, Vector3.down, out var h, 4, ~0, QueryTriggerInteraction.Ignore) && !h.collider.transform.IsChildOf(root)) c.y = h.point.y;
                 float wide = NaturePass.R01(g.x, g.y, seed) < .5f ? .8f : 1.05f, tall = NaturePass.R01(g.x, g.y, seed + 1) < .5f ? 1.1f : 1.3f;
