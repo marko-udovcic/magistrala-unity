@@ -28,8 +28,20 @@ namespace Magistrala.Audio.Radio
         long decodedSamples;
         public long DecodedSamples => Interlocked.Read(ref decodedSamples);
 
+        readonly string label;
+        // One line per connection event (start/format/failure), never per frame. Debug.Log is thread-safe.
+        void Log(string message)
+        {
+#if UNITY_5_3_OR_NEWER
+            UnityEngine.Debug.Log("[radio] " + label + ": " + message);
+#else
+            Console.Error.WriteLine("[radio] " + label + ": " + message);
+#endif
+        }
+
         public RadioSession(string location, bool local)
         {
+            label = local ? Path.GetFileName(location) : location;
             Completion = Task.Run(() => Run(location, local));
         }
 
@@ -44,6 +56,7 @@ namespace Magistrala.Audio.Radio
                 {
                     bool aac = type.IndexOf("aac", StringComparison.OrdinalIgnoreCase) >= 0 ||
                         (got == 2 && prefix[0] == 255 && (prefix[1] & 246) == 240);
+                    Log("codec " + (aac ? "AAC" : "MP3") + " (content-type '" + type + "')");
                     if (aac)
                     {
                         using (var decoder = AacDecoder.Create())
@@ -75,6 +88,7 @@ namespace Magistrala.Audio.Radio
                     throw new InvalidDataException("Unsupported audio format");
                 SampleRate = rate; Channels = channels;
                 Buffer = new PcmBuffer(rate * channels * 8);
+                Log("PCM " + rate + " Hz, " + channels + " ch");
             }
             if (rate != SampleRate || channels != Channels) throw new InvalidDataException("Audio format changed");
             Buffer.Write(block, count, cancel.Token);
@@ -114,8 +128,12 @@ namespace Magistrala.Audio.Radio
                 }
             }
             catch (Exception ex) when (ex is PlatformNotSupportedException || ex is DllNotFoundException || ex is EntryPointNotFoundException)
-            { Unavailable = true; Failed = !cancel.IsCancellationRequested; }
-            catch (Exception) { Failed = !cancel.IsCancellationRequested; } // offline/404/bad data are UI states, never logs
+            { Unavailable = true; Failed = !cancel.IsCancellationRequested; if (Failed) Log("unavailable: " + ex.GetType().Name + ": " + ex.Message); }
+            catch (Exception ex)
+            {
+                Failed = !cancel.IsCancellationRequested; // offline/404/bad data: one line per failed connection
+                if (Failed) Log("failed: " + ex.GetType().Name + ": " + ex.Message);
+            }
             finally { Finished = true; }
         }
 

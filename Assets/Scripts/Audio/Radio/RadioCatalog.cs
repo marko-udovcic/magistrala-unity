@@ -12,6 +12,10 @@ namespace Magistrala.Audio.Radio
     }
     [Serializable] public sealed class RadioStationFile
     {
+        // Seed version of the shipped list. A user list with an older seed gets the new built-in stations merged in once
+        // (29. 11.: lists seeded by the MP3-only radio had Radio Dalmacija disabled as "AAC - nije podržan" and none of the
+        // new stations, so -radio stanica=… found nothing and the AAC stations never played).
+        public int seed;
         public RadioStation[] stations = Array.Empty<RadioStation>();
     }
 
@@ -29,7 +33,7 @@ namespace Magistrala.Audio.Radio
             try { json = ReadSmall(builtIn); } catch (Exception) { result.Notice = "Nema tvorničkog popisa"; }
             try
             {
-                if (File.Exists(userFile)) json = ReadSmall(userFile);
+                if (File.Exists(userFile)) json = Upgrade(json, ReadSmall(userFile), userFile, result);
                 else
                 {
                     Directory.CreateDirectory(Path.GetDirectoryName(userFile));
@@ -62,6 +66,36 @@ namespace Magistrala.Audio.Radio
             }
             catch (Exception) { result.Notice = "Mapu Glazba nije moguće pročitati"; }
             return result;
+        }
+
+        /// merge a newer shipped seed into an older user list: built-in stations missing by URL are appended, ones with the same
+        /// URL take the shipped name/enabled state (once per seed version); everything else the player added stays. Old file → .bak.
+        static string Upgrade(string builtInJson, string userJson, string userFile, RadioCatalog result)
+        {
+            RadioStationFile seed, user;
+            try { seed = JsonUtility.FromJson<RadioStationFile>(builtInJson); user = JsonUtility.FromJson<RadioStationFile>(userJson); }
+            catch (Exception) { return userJson; }
+            if (seed?.stations == null || user == null || user.seed >= seed.seed) return userJson;
+            var list = new List<RadioStation>();
+            foreach (var s in user.stations ?? Array.Empty<RadioStation>()) if (s != null) list.Add(s);
+            int added = 0, updated = 0;
+            foreach (var b in seed.stations)
+            {
+                if (b == null) continue;
+                var same = list.Find(s => string.Equals(s.url, b.url, StringComparison.OrdinalIgnoreCase));
+                if (same == null) { list.Add(b); added++; }
+                else if (same.name != b.name || same.enabled != b.enabled) { same.name = b.name; same.enabled = b.enabled; updated++; }
+            }
+            // shipped order first, then the player's own stations
+            var order = new List<RadioStation>();
+            foreach (var b in seed.stations) { var s = b == null ? null : list.Find(q => string.Equals(q.url, b.url, StringComparison.OrdinalIgnoreCase)); if (s != null && !order.Contains(s)) order.Add(s); }
+            foreach (var s in list) if (!order.Contains(s)) order.Add(s);
+            var merged = new RadioStationFile { seed = seed.seed, stations = order.ToArray() };
+            string json = JsonUtility.ToJson(merged, true);
+            try { File.Copy(userFile, userFile + ".bak", true); File.WriteAllText(userFile, json); }
+            catch (Exception) { result.Notice = "Popis stanica nije moguće spremiti"; }
+            Debug.Log($"[radio] station list upgraded to seed {seed.seed}: {added} added, {updated} updated, {order.Count} total (old list → .bak)");
+            return json;
         }
 
         static string ReadSmall(string path)
