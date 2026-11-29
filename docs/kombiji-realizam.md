@@ -10,6 +10,7 @@ Their look comes from three layers; this file is the order to rebuild them after
 | a | all | Blender export scripts in `BalkanDriver/assets-src/<van>/scripts` (see each `izvjestaj.md`) | LOD0/1/2 GLBs |
 | b | L4H1 | `python3 Tools/kombi-l4h1/finish_glb.py <lod0> <lod1> <lod2>` | eye / steering / rear threshold / door skins / box liner |
 | c | Galeb L3H2 | `Tools/vehicles/galeb/fix_lettering_r.py <glb ...>` | the R of GALEB TRANSPORT (idempotent) |
+| d | all | `Blender -b --factory-startup -P Tools/vehicles/look/cab_textures.py -- Tools/vehicles/look/cab` then `Blender -b --factory-startup -P Tools/vehicles/look/cab_kit.py -- <id> Tools/vehicles/look/cab/cab_<id>.png <lod0> <lod1> <lod2>` | cab kit: instrument cluster in the dash recess + head unit (kabina, 28. 11.) |
 | **e** | **all** | `Blender -b --factory-startup -P Tools/vehicles/look/bake_vertex_ao.py -- <id> <lod0> <lod1> <lod2>` | **vertex AO + cavity dirt into COLOR_0 (last!)** |
 
 `<id>`: `galebl3h2` (GalebL3H2/galeb*.glb), `sprinter` (SprinterFirma/sprinter*.glb), `mali` (MaliKombi/mali-kombi*.glb),
@@ -57,3 +58,35 @@ A/B switches: `-vozlook 0` (whole look pass off), `-vozdetalj 0` (detail maps / 
 28.5 fps (B1); the repeat pair (A2/B2) was thermally throttled and another Unity editor was running – both ~15 fps, no
 usable difference. Vertex AO, detail normals and cab materials add no draw calls / textures beyond one normal-map sample per
 material (the normal maps existed already for paint / plastic / tyres; fabric + leather are 2 × 512² new).
+
+## 4. Cab kit (kabina, 28. 11. 2026) – instrument cluster, head unit, cloth
+
+Marko: the dials "ispadaju iz okvira". Cause: the build scripts (`vlib.build_gauges`, `k2_build.py`) put both dials on one flat
+quad facing the eye, 12 mm in front of the dash at the centre ray, with a thin visor plate floating above it. The source dashboards
+(L4H1, Galeb, Sprinter) have a cluster recess under a cowl lip; the quad stood behind and above that lip, so the lip crossed the
+dials and the quad's top edge stood out over the dash.
+
+`Tools/vehicles/look/cab_kit.py` (step d, before the AO bake; skips a GLB that already carries `asset.extras.cab_kit`, restore the
+GLB from git to re-run) rebuilds the cluster in every LOD:
+- removes the old quad's geometry and the old visor (68 Interior_Dash triangles in LOD0);
+- scans the eye's view in the vertical plane through the old quad for the recess band (directions that reach the recess back
+  wall); the new face (2:1) is centred in that band, sized to fit it (no dash surface may cover any part of it; 9 x 5 rays),
+  and placed where the steering wheel hides least of it (rim + hub scored, the upper half weighted). Mali kombi has no
+  recess (flat dash): its cluster gets its own hood, 4° lower than the old quad, fully inside the wheel's opening;
+- a rounded binnacle tube (outer wall 6.5 cm back into the dash, rounded rim, inner wall), a slim bezel under a source cowl,
+  a 6.6 cm hood where there is none; chrome bezel rings, dark hub caps, a tilted smoked cover glass (`Cluster_Glass`, BLEND);
+- needles at the printed dial centres in the old node frame (CabinRig's rotation convention unchanged), ridged, with a tail;
+  LOD0 also `needle_fuel` / `needle_temp` (mini gauges), `arrow_left` / `arrow_right` (TurnSignals lights them) and `lamp_beam`
+  (CabinRig: on with the dipped beams) as alpha-masked overlays (`Cluster_Lamp`);
+- a head unit on the centre stack (190 x 95 mm face, bezel box into the dash, two knobs). Atlas region B (`cab_layout.py`) is its
+  display: an in-game radio can later draw there (or swap that region).
+
+The face / head unit / icons are one 2048² atlas per van (`Tools/vehicles/look/cab/cab_<id>.png`, drawn by `cab_textures.py`,
+D-DIN OFL font, no brands), replacing the GLB image `gauges` (same material `Gauges`, so no new draw call). Printed scales
+(cab_layout.py) must match `CabinRig.Configure`: Furgon 0-160 km/h / 0-5 (×1000), Galeb 0-160 / 0-5 over 240° with an amber night
+backlight, dugi kombi 0-180 / 0-5, mali kombi 0-200 / 0-6.
+
+New draw calls in the cab: cover glass 1, needles 2 (fuel, temp), lamp overlays 3 – the rest is appended to existing submeshes.
+
+`make_cab_albedo.py` → `Resources/Vehicles/Look/fabric_a.png`: the seat cloth's weave in colour (melange threads, slubs), same box
+UVs and tile as fabric_n (VehicleLook.Detail).

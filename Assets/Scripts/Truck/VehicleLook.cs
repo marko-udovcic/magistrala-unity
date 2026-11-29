@@ -174,7 +174,7 @@ namespace Magistrala
         static readonly float[] KindN = { 0f, .45f, .6f, .9f, .7f, .55f, .4f };
         static readonly int NormTex = Shader.PropertyToID("normalTexture"), NormScale = Shader.PropertyToID("normalTexture_scale"),
             NormUv = Shader.PropertyToID("normalTexture_texCoord"), NormSt = Shader.PropertyToID("normalTexture_ST");
-        static Texture2D paintN, plasticN, tyreN, fabricN, leatherN;
+        static Texture2D paintN, plasticN, tyreN, fabricN, leatherN, fabricA;
         static Texture2D KindTex(Kind k) => k switch
         {
             Kind.Paint => paintN, Kind.Plastic or Kind.Dash => plasticN, Kind.Tyre or Kind.Rubber => tyreN, Kind.Fabric => fabricN, _ => leatherN,
@@ -216,6 +216,7 @@ namespace Magistrala
             tyreN ??= Resources.Load<Texture2D>("Vehicles/Look/tyre_grain_n");
             fabricN ??= Resources.Load<Texture2D>("Vehicles/Look/fabric_n");
             leatherN ??= Resources.Load<Texture2D>("Vehicles/Look/leather_n");
+            fabricA ??= Resources.Load<Texture2D>("Vehicles/Look/fabric_a"); // kabina (28. 11.): the cloth's weave in colour too (make_cab_albedo.py)
             if (!paintN || !plasticN || !tyreN || !fabricN || !leatherN) { Debug.LogWarning("[vozlook] detail normal maps missing (Resources/Vehicles/Look)"); return; }
             // wheel centres in the root frame (arch grime), ground = lowest wheel bottom
             var wheels = new System.Collections.Generic.List<Vector3>(); float ground = float.MaxValue;
@@ -281,6 +282,8 @@ namespace Magistrala
                     // (the base layer only: the clearcoat graph's own coat normal input reads the map unpacked wrong – big dark
                     // blotches over the bonnet; the coat stays a smooth mirror over the peel of the base, which reads fine)
                     m.SetFloat(NormScale, k == Kind.Paint ? P.paintN : KindN[(int)k]);
+                    // the seat cloth: melange threads multiplied into the seat colour (same box UVs / tile as fabric_n)
+                    if (k == Kind.Fabric && fabricA && !m.GetTexture(BaseTex)) m.SetTexture(BaseTex, fabricA);
                 }
             }
             if (nMesh > 0) Debug.Log($"[vozlook] detalj: {nMesh} mreža, {list.Count} materijala");

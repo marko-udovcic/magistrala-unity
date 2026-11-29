@@ -32,7 +32,7 @@ VAN, FILES = argv[0], argv[1:]
 # materials that neither occlude nor get AO (transparent, emissive-lit, textured overlays the AO would muddy)
 SKIP = {"Glass", "Glass_Dark", "Lamp_Lens", "Lamp_Reflector", "Lights_Front", "Lights_Brake", "Lights_Reverse", "Lights_Indicator",
         "Lights_Marker", "Lights_Fog", "Reflector_Red", "Mirror_Glass", "Gauges", "Needle", "Plate", "Firm_Livery", "Galeb_Lettering",
-        "Galeb_Wear_Side", "Galeb_Wear_Rear"}
+        "Galeb_Wear_Side", "Galeb_Wear_Rear", "Cluster_Glass", "Cluster_Lamp"}
 # receive AO, but are no occluders (decals sit 4 mm over the paint; their own AO is that of the paint below)
 NO_OCCLUDE = SKIP
 INTERIOR = {"Interior_Dash", "Interior_Seat", "Interior_Trim", "Gauges"}
