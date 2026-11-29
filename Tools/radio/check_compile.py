@@ -14,13 +14,16 @@ import xml.etree.ElementTree as ET
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("unity_contents", type=Path, help="macOS Unity.app/Contents or Windows Editor/Data")
+    parser.add_argument("--references", type=Path, help="Existing Assembly-CSharp.csproj to read reference paths from (e.g. lead checkout)")
     parser.add_argument("--player", choices=("mac", "windows"))
     args = parser.parse_args()
     project = Path(__file__).resolve().parents[2]
     scripting = args.unity_contents / "Resources" / "Scripting"
+    if not scripting.exists():
+        scripting = args.unity_contents
     dotnet = scripting / "NetCoreRuntime" / ("dotnet.exe" if (scripting / "NetCoreRuntime/dotnet.exe").exists() else "dotnet")
     compiler = scripting / "DotNetSdkRoslyn/csc.dll"
-    root = ET.parse(project / "Assembly-CSharp.csproj").getroot()
+    root = ET.parse(args.references or project / "Assembly-CSharp.csproj").getroot()
     with tempfile.TemporaryDirectory(prefix="magistrala-radio-compile-") as temp:
         temp = Path(temp)
         options = ["-nologo", "-target:library", "-langversion:9", "-nostdlib+", "-out:" + str(temp / "Check.dll")]
@@ -33,8 +36,13 @@ def main():
         for node in root.iter("Reference"):
             path = node.find("HintPath")
             if path is not None:
-                options += ["-r:" + path.text]
+                reference = Path(path.text.replace("\\", "/"))
+                if not reference.is_absolute():
+                    reference = (args.references.parent if args.references else project) / reference
+                options += ["-r:" + str(reference)]
         sources = {n.attrib["Include"].replace("\\", "/") for n in root.iter("Compile")}
+        if args.references:
+            sources = {s for s in sources if (project / s).exists()}
         sources.update(str(p.relative_to(project)) for p in (project / "Assets/Scripts").rglob("*.cs"))
         options += sorted(sources)
         response = temp / "compile.rsp"

@@ -125,11 +125,34 @@ static class RadioTests
         }
     }
 
+    static void Adts()
+    {
+        // Minimal synthetic ADTS envelope; native decode is covered separately by AacTests.
+        byte[] frame = { 255, 241, 80, 128, 1, 31, 252, 0 };
+        var reader = new AdtsReader(new Fragmented(frame));
+        Check(reader.Next(CancellationToken.None).Length == 8 && reader.Rate == 44100 && reader.Channels == 2, "ADTS header/fragmentation");
+        Check(reader.Next(CancellationToken.None) == null, "ADTS clean EOF");
+        frame[6] |= 1;
+        bool bad = false;
+        try { new AdtsReader(new Fragmented(frame)).Next(CancellationToken.None); } catch (InvalidDataException) { bad = true; }
+        Check(bad, "ADTS multiple blocks rejected");
+        bad = false;
+        try { new AdtsReader(new Fragmented(new byte[] {255, 241})).Next(CancellationToken.None); } catch (EndOfStreamException) { bad = true; }
+        Check(bad, "Truncated ADTS rejected");
+        using (var cancel = new CancellationTokenSource())
+        {
+            cancel.Cancel(); bad = false;
+            try { reader.Next(cancel.Token); } catch (OperationCanceledException) { bad = true; }
+            Check(bad, "ADTS cancellation");
+        }
+        Console.WriteLine("PASS ADTS fragmented framing, malformed/truncated input, cancellation");
+    }
+
     static int Main(string[] args)
     {
         try
         {
-            Metadata(); Ring();
+            Metadata(); Ring(); Adts();
             if (args.Length > 0)
             {
                 byte[] fixture = File.ReadAllBytes(args[0]); Decode(fixture, 0); Decode(fixture, 997);
@@ -174,7 +197,7 @@ static class RadioTests
                     {
                         Check(session.Completion.Wait(14000) && session.Failed, "HTTP failure/timeout: " + endpoint);
                     }
-                Console.WriteLine("PASS HTTP redirect, ICY, cancellation, 404, unsupported AAC, stalled body timeout");
+                Console.WriteLine("PASS HTTP redirect, ICY, cancellation, 404, mislabeled non-ADTS AAC, stalled body timeout");
             }
             return 0;
         }
