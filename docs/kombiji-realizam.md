@@ -72,7 +72,7 @@ GLB from git to re-run) rebuilds the cluster in every LOD:
 - scans the eye's view in the vertical plane through the old quad for the recess band (directions that reach the recess back
   wall); the new face (2:1) is centred in that band, sized to fit it (no dash surface may cover any part of it; 9 x 5 rays),
   and placed where the steering wheel hides least of it (rim + hub scored, the upper half weighted). Mali kombi has no
-  recess (flat dash): its cluster keeps the old place under its own hood;
+  recess (flat dash): its cluster gets its own hood, 4° lower than the old quad, fully inside the wheel's opening;
 - a rounded binnacle tube (outer wall 6.5 cm back into the dash, rounded rim, inner wall), a slim bezel under a source cowl,
   a 6.6 cm hood where there is none; chrome bezel rings, dark hub caps, a tilted smoked cover glass (`Cluster_Glass`, BLEND);
 - needles at the printed dial centres in the old node frame (CabinRig's rotation convention unchanged), ridged, with a tail;
