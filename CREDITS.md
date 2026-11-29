@@ -84,7 +84,7 @@ Datoteke: `Assets/Textures/PolyHaven/*` (2k jpg; rive 1k) i `Assets/Textures/Sky
   Female_Party_02, Sports_Female_02, Female_Child_01, Male_Adult_01, 08, 11, 14, Sports_Male_04, Male_Child_02 (`Assets/Models/Ljudi/<ime>/`,
   FBX bez izmjena; teksture umanjene na 1024 / 512, specular spremljen u alfu boje kao glatkoća, na majici Female_Child_01 uklonjen natpis)
   i animacije iz `Assets/Animations` (m/f idle_neutral_01, idle_look_around_01, sit_chair_idle_relaxed_01, sit_chair_idle_look_around,
-  gestic_talk_relaxed_01, walk_stroll_01, f_cell_phone_textmessage; izvučene u `Assets/Models/Ljudi/Anim/*.anim`).
+  gestic_talk_relaxed_01, walk_stroll_01, walk_neutral_01 (ljudi2), f_cell_phone_textmessage; izvučene u `Assets/Models/Ljudi/Anim/*.anim`).
   Citat: M. Gonzalez-Franco i dr., „The Rocketbox library and the utility of freely available rigged avatars”, Frontiers in Virtual Reality 2020, DOI 10.3389/frvir.2020.561558.
 
 ## MakeHuman (MPFB2 u Blenderu; pješaci na rivi, grana `ljudi`, proba)

@@ -115,9 +115,11 @@ namespace Magistrala.EditorTools
             return c;
         }
 
-        public static float WalkSpeed(bool female)
+        // ljudi2: the walkers' clip: Rocketbox walk_neutral_01 (~1.2 m/s; walk_stroll_01 was 0.7–0.9 m/s), MakeHuman keeps the stroll
+        public const string WALK = "walk_neutral_01";
+        public static float WalkSpeed(bool female, string clip = WALK)
         {
-            var c = AssetDatabase.LoadAssetAtPath<AnimationClip>(ANIM + (female ? "f" : "m") + "_walk_stroll_01.anim");
+            var c = AssetDatabase.LoadAssetAtPath<AnimationClip>(ANIM + (female ? "f" : "m") + "_" + clip + ".anim");
             return c ? c.averageSpeed.magnitude : 1.1f;
         }
 
@@ -201,7 +203,7 @@ namespace Magistrala.EditorTools
             return false;
         }
 
-        public static float TWIN_M = 40f;
+        public static float TWIN_M = 40f, OBST_M = .8f, BODY = .3f; static string obstLog = "";
         static string Layout()
         {
             var sets = new List<Sezona>(); var log = new System.Text.StringBuilder(); LjudiData first = null;
@@ -217,7 +219,17 @@ namespace Magistrala.EditorTools
                     if (kept.Any(k => Face(k.avatar) == Face(o.avatar))) { dropped++; continue; } // ljudi2: never twice on this riva (165 m: everyone is in sight)
                     kept.Add(o);
                 }
-                d.people = kept.ToArray(); l += $"\n  isto lice preblizu: {dropped} izostavljeno -> {kept.Count} ljudi";
+                // a talker whose partner was left out: alone she / he looks round instead (a child alone is left out)
+                int lone = 0;
+                foreach (var o in kept.ToList())
+                {
+                    if (!o.state.Contains("gestic_talk")) continue;
+                    if (kept.Any(k => k != o && k.path < 0 && !k.state.Contains("sit") && (new Vector2(k.x - o.x, k.z - o.z)).magnitude < 1.6f)) continue;
+                    lone++; if (Child(o.avatar)) { kept.Remove(o); continue; }
+                    o.state = o.state.Substring(0, 2) + "idle_look_around_01"; o.yaw = 180 + (o.yaw % 40 - 20);
+                }
+                d.people = kept.ToArray(); l += $"\n  sam u razgovoru: {lone} (-> gleda okolo / dijete izostavljeno)";
+                l += $"\n  isto lice preblizu: {dropped} izostavljeno -> {kept.Count} ljudi";
                 sets.Add(new Sezona { ime = sz, people = d.people });
                 if (first == null) first = d; log.Append($"[{sz}] {Avatars.Length} avatara: {string.Join(", ", Avatars)}\n{l}\n");
             }
@@ -239,6 +251,19 @@ namespace Magistrala.EditorTools
             foreach (var b in benches) obst.Add((b.g, 1.6f));
             var rj = MiniJson.O(MiniJson.Parse(File.ReadAllText(RivaBuilder.DATA)));
             foreach (var t in MiniJson.L(rj["trees"])) { var q = MiniJson.L(t); float x = (float)MiniJson.D(q[0]), z = (float)MiniJson.D(q[1]); if (x > GX0 - 5 && x < GX1 + 5 && z > GZ0 - 5 && z < GZ1 + 5) obst.Add((new Vector2(x, z), 1.0f)); }
+            // ljudi2: the GPU-instanced trees (palms / tamarisks of the tree rows, Mapillary, street trees: World/Vegetation TreeRenderer
+            // data, 24 B per tree: Unity x, y, z, rot, scale, prototype) and every piece of riva equipment (lamps, bins, bollards, bitts,
+            // racks, bench ends: World/RivaOprema) -> nobody stands or walks within OBST_M of them
+            var trd = GameObject.Find("World/Vegetation")?.GetComponent<TreeRenderer>()?.data; int nTree = 0, nProp = 0;
+            if (trd) { var tb = trd.bytes; for (int i = 0; i + 24 <= tb.Length; i += 24) { float x = System.BitConverter.ToSingle(tb, i) - 4200, z = -System.BitConverter.ToSingle(tb, i + 8) - 5300; if (x > GX0 - 5 && x < GX1 + 5 && z > GZ0 - 5 && z < GZ1 + 5) { obst.Add((new Vector2(x, z), OBST_M)); nTree++; } } }
+            var ro = GameObject.Find("World/RivaOprema");
+            if (ro) foreach (Transform grp in ro.transform) foreach (Transform it in grp)
+            {
+                var p = it.position; float x = p.x - 4200, z = -p.z - 5300; if (!(x > GX0 - 5 && x < GX1 + 5 && z > GZ0 - 5 && z < GZ1 + 5)) continue;
+                if (grp.name.StartsWith("klupa")) { var f = it.right; var e = new Vector2(f.x, -f.z) * .9f; obst.Add((new Vector2(x, z) + e, OBST_M)); obst.Add((new Vector2(x, z) - e, OBST_M)); } // bench ends
+                obst.Add((new Vector2(x, z), OBST_M)); nProp++;
+            }
+            obstLog = $"prepreke: {nTree} stabala (trees.bytes), {nProp} komada opreme rive, {benches.Count} klupa";
             float Clear(Vector2 g) { float m = 99; foreach (var o in obst) m = Mathf.Min(m, (g - o.c).magnitude - o.r); return m; }
 
             // the paving across at each x: [land edge, sea edge] (riva land side = smaller game z)
@@ -257,7 +282,7 @@ namespace Magistrala.EditorTools
                 float best = -1, bz = (r.z0 + r.z1) / 2;
                 for (float gz = r.z0 + 1.2f; gz <= r.z1 - 1.2f; gz += .25f)
                 {
-                    var g = new Vector2(r.gx, gz); float sc = Mathf.Min(Clear(g), 2.5f) - .15f * Mathf.Abs(gz - (r.z0 + r.z1) / 2);
+                    var g = new Vector2(r.gx, gz); float sc = Mathf.Min(Mathf.Min(Clear(g), Mathf.Min(Clear(g + new Vector2(0, 1.05f)), Clear(g - new Vector2(0, 1.05f))) + .3f), 2.5f) /* ljudi2: the lanes too */ - .15f * Mathf.Abs(gz - (r.z0 + r.z1) / 2);
                     if (sc > best) { best = sc; bz = gz; }
                 }
                 line.Add(new Vector2(r.gx, bz));
@@ -297,6 +322,8 @@ namespace Magistrala.EditorTools
                 var bu = U(b.g.x, b.y, b.g.y);
                 int n = bi % 3 == 1 ? 1 : 2; float[] offs = n == 1 ? new[] { R(-.3f, .3f) } : new[] { -.47f, .47f };
                 bool nono = bi == NonoBench && MH("MH_Nono"); if (nono) offs = new[] { -.47f, .47f };
+                // ljudi2: winter: one per bench (the nono alone on his): the small winter wardrobe goes to walkers first
+                if (season == "zima") offs = nono ? new[] { .47f } : new[] { offs[0] };
                 foreach (var o in offs)
                 {
                     var a = nono && o > 0 ? "MH_Nono" : Next(); var clip = nono && o > 0 ? "m_sit_chair_breathe_01" : S(a, sitClips[si++ % sitClips.Length]);
@@ -308,6 +335,15 @@ namespace Magistrala.EditorTools
                 }
                 bi++;
             }
+            // walking (ljudi2: before the standing ones, so a small winter wardrobe still has walkers): both directions along the line, keeping right (±0.7 m)
+            float[] along = { .08f, .35f, .55f, .78f, .93f };
+            for (int k = 0; k < along.Length && line.Count > 1; k++)
+            {
+                var a = Next(null, true); bool f = Female(a); int dir = k % 2 == 0 ? 1 : -1;
+                float spd = f ? R(.95f, 1.08f) : R(1.06f, 1.2f); // ljudi2: ~1.1–1.25 m/s on the ground, the clip at the same rate (no sliding)
+                people.Add(new Osoba { avatar = a, state = S(a, WALK), path = 0, along = along[k], lane = .7f, dir = dir, speed = spd, walk = WalkSpeed(f), phase = R(0, 1), x = path[0], y = path[1], z = path[2] });
+            }
+
             // standing: pairs talking and singles by the sea edge, spread along the rows between the benches
             var standX = new[] { .18f, .42f, .62f, .85f };
             for (int k = 0; k < standX.Length && rows.Count > 0; k++)
@@ -331,20 +367,32 @@ namespace Magistrala.EditorTools
                     people.Add(new Osoba { avatar = a, state = st, x = u.x, y = y, z = u.z, yaw = k == 1 ? sea - 90 + R(-10, 10) : sea + R(-35, 35), speed = R(.9f, 1.05f), phase = R(0, 1), phone = st.Contains("cell_phone") }); // (texting: along the riva)
                 }
             }
-            // walking: both directions along the line, keeping right (±0.7 m)
-            float[] along = { .08f, .35f, .55f, .78f, .93f };
-            for (int k = 0; k < along.Length && line.Count > 1; k++)
-            {
-                var a = Next(null, true); bool f = Female(a); int dir = k % 2 == 0 ? 1 : -1;
-                float spd = R(.92f, 1.05f);
-                people.Add(new Osoba { avatar = a, state = S(a, "walk_stroll_01"), path = 0, along = along[k], lane = .7f, dir = dir, speed = spd, walk = WalkSpeed(f), phase = R(0, 1), x = path[0], y = path[1], z = path[2] });
-            }
-
             var paths = new List<Staza> { new Staza { p = path.ToArray() } };
             MakeHumanLayout(people, rows, line, paths, R);
 
+            // ljudi2: the standing ones (pairs together) nudged off trees / lamps / bins / bollards / bench ends: every body >= OBST_M + BODY
+            // from their centres, on the riva paving
+            Vector2 G(Osoba o) => new Vector2(o.x - 4200, -o.z - 5300);
+            var stand = people.Where(o => o.path < 0 && !o.state.Contains("sit")).ToList(); var done = new HashSet<Osoba>(); int moved = 0, stuck = 0;
+            foreach (var o in stand)
+            {
+                if (done.Contains(o)) continue;
+                var grp = new List<Osoba> { o }; for (int gi = 0; gi < grp.Count; gi++) foreach (var q in stand) if (!grp.Contains(q) && (G(q) - G(grp[gi])).magnitude < 1.4f) grp.Add(q);
+                foreach (var q in grp) done.Add(q);
+                bool Ok(Vector2 off) => grp.All(q => { var g = G(q) + off; return Clear(g) >= BODY && Riva(g.x, g.y, out _); });
+                if (Ok(Vector2.zero)) continue;
+                Vector2 best = Vector2.zero; bool found = false;
+                for (float rr = .4f; rr <= 5f && !found; rr += .4f) for (int k = 0; k < 16 && !found; k++) { var off = new Vector2(Mathf.Cos(k * Mathf.PI / 8), Mathf.Sin(k * Mathf.PI / 8)) * rr; if (Ok(off)) { best = off; found = true; } }
+                if (!found) { stuck++; foreach (var q in grp) people.Remove(q); continue; }
+                moved++;
+                foreach (var q in grp) { var g = G(q) + best; Riva(g.x, g.y, out float y); var u = U(g.x, y, g.y); q.x = u.x; q.y = y; q.z = u.z; }
+            }
+            // the walkers' lanes (line ± lane): the closest obstacle, for the log
+            float laneMin = 99; for (int i = 1; i < line.Count; i++) { var f = (line[i] - line[i - 1]).normalized; var rgt = new Vector2(-f.y, f.x); foreach (var ln in new[] { .7f, -.7f, .45f, 1.05f }) laneMin = Mathf.Min(laneMin, Clear(line[i] + rgt * ln)); }
+            obstLog += $"; stoje: {moved} grupa pomaknuto, {stuck} izostavljeno; staza šetača: najbliža prepreka {laneMin + OBST_M:F2} m od središta";
+
             var data = new LjudiData { people = people.ToArray(), paths = paths.ToArray() };
-            summary = string.Join("\n", sitLog) + "\n" + $"raspored: {people.Count} ljudi ({people.Count(p => p.state.Contains("sit"))} sjedi, {people.Count(p => p.path >= 0)} šeće), {benches.Count} klupa, staza {line.Count} točaka ({rows.Count} redova pločnika), hod m {WalkSpeed(false):F2} / f {WalkSpeed(true):F2} m/s";
+            summary = string.Join("\n", sitLog) + "\n" + obstLog + "\n" + $"raspored: {people.Count} ljudi ({people.Count(p => p.state.Contains("sit"))} sjedi, {people.Count(p => p.path >= 0)} šeće), {benches.Count} klupa, staza {line.Count} točaka ({rows.Count} redova pločnika), hod m {WalkSpeed(false):F2} / f {WalkSpeed(true):F2} m/s";
             return data;
         }
         static readonly List<string> sitLog = new List<string>();
@@ -376,7 +424,7 @@ namespace Magistrala.EditorTools
             {
                 var sp = new List<float>(); foreach (var g in sub) { Riva(g.x, g.y, out float y); var u = U(g.x, y, g.y); sp.Add(u.x); sp.Add(u.y); sp.Add(u.z); }
                 int pi = paths.Count; paths.Add(new Staza { p = sp.ToArray() });
-                float wf = WalkSpeed(true), wm = WalkSpeed(false);
+                float wf = WalkSpeed(true, "walk_stroll_01"), wm = WalkSpeed(false, "walk_stroll_01");
                 if (MH("MH_Baba")) people.Add(new Osoba { avatar = "MH_Baba", state = "f_walk_stroll_01", path = pi, along = .25f, lane = .7f, dir = -1, speed = .85f, walk = wf, phase = R(0, 1), x = sp[0], y = sp[1], z = sp[2] });
                 if (MH("MH_Mama")) people.Add(new Osoba { avatar = "MH_Mama", state = "f_walk_stroll_01", path = pi, along = .6f, lane = .45f, dir = 1, speed = .92f, walk = wf, phase = 0, x = sp[0], y = sp[1], z = sp[2] });
                 // the child: shorter legs, the clip faster (1.3x) at mama's ground speed

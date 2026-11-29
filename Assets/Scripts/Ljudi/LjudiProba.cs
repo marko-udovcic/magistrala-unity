@@ -376,7 +376,7 @@ namespace Magistrala.Ljudi
             {
                 s = Mathf.Clamp(s, .5f, L - .5f); dir = -dir; turning = true; pause = Random.Range(PAUSE_MIN, PAUSE_MAX);
                 if (!anim) anim = GetComponent<Animator>();
-                if (anim && walkState != null) anim.CrossFadeInFixedTime(walkState.Replace("walk_stroll_01", "idle_neutral_01"), .3f);
+                if (anim && walkState != null) anim.CrossFadeInFixedTime(walkState.Substring(0, 2) + "idle_neutral_01", .3f); // (m_ / f_ walk_* -> idle)
                 return;
             }
             Place(dt);
