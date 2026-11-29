@@ -66,6 +66,7 @@ namespace Magistrala.Audio
             go.AddComponent<TruckAudio>();
             go.AddComponent<AmbienceAudio>();
             go.AddComponent<TrafficAudio>();
+            if (Magistrala.CliArgs.Arg("-radio") != "0") go.AddComponent<Radio.RadioPlayer>();
         }
 
         void Awake()

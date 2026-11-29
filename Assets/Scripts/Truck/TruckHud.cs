@@ -68,6 +68,7 @@ public sealed class TruckHud : MonoBehaviour
         DrawColumn(g, K);
         bool phone = g && g.Phone && g.Phone.Open;
         if (!phone) Extras(g, new Rect(Screen.width - M - PW * K, Screen.height - M, PW * K, 0));
+        if (!phone && Magistrala.Audio.Radio.RadioPlayer.I) Magistrala.Audio.Radio.RadioPlayer.I.DrawHud();
     }
 
     Rect Row(float x, float y, float w, float h) => new Rect(column.x + x * HudStyle.K, column.y + y * HudStyle.K, w * HudStyle.K, h * HudStyle.K);
