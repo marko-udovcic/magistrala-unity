@@ -122,6 +122,7 @@ Datoteke: `Assets/Textures/PolyHaven/*` (2k jpg; rive 1k) i `Assets/Textures/Sky
   i nije prisutna u ovom worktreeju; licenca paketa i dokaz kupnje ovdje nisu provjerljivi. Vidi `Tools/dijagnoza/licence.md`.
 
 ## CGTrader (Royalty Free licenca, kupljeni paket)
+- **Zdravkov crni sedan** (`Assets/Resources/Vehicles/ZdravkoSedan/zdravko-lod{0,1,2}.glb`): izvorna geometrija „Mercedes S-Class W222 AMG”, CGTrader, Royalty Free (potvrđeno 29. 11. 2026.; izvor i bilješka licence u `BalkanDriver/assets-src/zdravko-mecka/`). Izmijenjeno: uklonjene oznake proizvođača, bez izmišljene marke, nova maska, svjetla, kotači, materijali, vlastite teksture kože/drva/guma/crnog laka i tablica, tri LOD-a. Nove geometrijske dorade i teksture su vlastiti rad (CC0); izvedena izvorna geometrija ostaje pod CGTrader licencom. Izvorne foto-teksture nisu korištene. Tablice „ST ZDRAVI”: D-DIN Condensed Bold (Datto, SIL OFL 1.1) i postojeći grb igre Magistrala (vlastiti crtež, nije službeni splitski/državni grb). Detalji: izvorni `CREDITS.md` uz asset.
 - **"L4H1 truck isothermal van"** iz paketa **"30 Big collection of commercial vehicles"** (CGTrader) — Royalty Free — **izmijenjeno**: novi materijali, livreja firme, tablice, instrumenti, ručica mjenjača, razdvojeni kotači / vrata / volan / brisači, otvoren stražnji zid sanduka, smanjeni okovi i gume, LOD-ovi. Igračev kamion firme (`Assets/Resources/Vehicles/KombiL4H1/`, izvor `BalkanDriver/assets-src/kombi-l4h1/`, dorada za Unity `Tools/kombi-l4h1/`).
 
 ## Unity paketi
