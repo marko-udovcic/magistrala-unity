@@ -264,20 +264,33 @@ namespace Magistrala
             g.bloomT = .9f; g.bloomI = .7f; g.vig = .25f;
             g.splitS = new Color(.48f, .49f, .53f); g.splitH = new Color(.56f, .52f, .48f);
             g.skyExp = .32f; g.skyTint = morning ? new Color(.85f, .88f, 1.05f) : new Color(.95f, .85f, 1f); g.skyNight = .3f; g.haze = .25f; g.night = .4f;
+            if (morning)
+            {
+                // dawn (29. 11., Marko: 06:20 read violet / purple): pale blue overhead fading to peach / pink at the horizon
+                // (references 137–139 "Jutro"): mostly the clear day HDRI, a warm tint, a peach horizon haze; the sunset HDRI's
+                // violet and the sunset clouds only as a hint (Apply: sunsetK × .3 in the morning)
+                g.setBlend = sunsetSky ? .2f : 0; g.skyExp = .42f; g.skyTint = new Color(.82f, .97f, 1.15f); g.skyNight = .14f;
+                g.fog = new Color(.50f, .43f, .42f); g.haze = .45f; g.hazeMul = 1.1f;
+                g.sky = new Color(.30f, .32f, .38f); g.eq = new Color(.30f, .28f, .28f);
+            }
             return g;
         }
+
+        /// the moonlight: cool but pale (29. 11., Marko: moon 9000 K × (.62, .72, 1) turned the van / truck box roofs strongly blue)
+        Color MoonLit => Color.Lerp(Grey(moon), moon, .35f);
+        const float MoonTemp = 6800;
 
         S NightS()
         {
             var g = Gold();
-            g.temp = 9000; g.intensity = nightSun * 2.6f; g.sun = moon; g.shadowStr = .55f;
+            g.temp = MoonTemp; g.intensity = nightSun * 2.6f; g.sun = MoonLit; g.shadowStr = .55f;
             float nightAmb = this.nightAmb * 3.2f; // (29. 11.: the night read black; the references keep the buildings faintly visible)
-            g.sky = new Color(.16f, .2f, .32f) * nightAmb; g.eq = new Color(.12f, .14f, .2f) * nightAmb; g.ground = new Color(.05f, .05f, .06f) * nightAmb;
+            g.sky = new Color(.17f, .19f, .25f) * nightAmb; g.eq = new Color(.13f, .14f, .17f) * nightAmb;   // (was .16/.2/.32: navy on every lit top) g.ground = new Color(.05f, .05f, .06f) * nightAmb;
             g.fog = new Color(.03f, .035f, .05f); g.fogD = .00016f;
             g.exposure = scene.exposure + nightExposure + .55f; g.contrast = scene.contrast + 6; // (the clock's night read near-black on the M2 screen)
             g.sat = scene.sat - 6; g.wb = scene.wb; // (wb −4 turned the ~3000 K lamp pools white)
             g.bloomT = .9f; g.bloomI = .9f; g.vig = .28f;
-            g.splitS = new Color(.42f, .46f, .6f); g.splitH = new Color(.62f, .55f, .45f);
+            g.splitS = new Color(.45f, .47f, .54f); g.splitH = new Color(.62f, .55f, .45f);
             g.skyExp = nightSky; g.skyTint = new Color(.7f, .8f, 1.1f); g.skyNight = 1; g.haze = 0; g.night = 1;
             return g;
         }
@@ -347,7 +360,7 @@ namespace Magistrala
                 look.intensity *= SunVisible * Mathf.SmoothStep(0, 1, Mathf.Clamp01((e + 1.5f) / 3f));
                 look.shadowStr *= Mathf.Lerp(.35f, 1, SunVisible);
             }
-            else { r = SunPath.LightRotation(moonElev, moonAzim); look.temp = 9000; look.sun = moon; look.intensity = nightSun * 2.6f * Mathf.Clamp01((look.night - .4f) / .6f); }
+            else { r = SunPath.LightRotation(moonElev, moonAzim); look.temp = MoonTemp; look.sun = MoonLit; look.intensity = nightSun * 2.6f * Mathf.Clamp01((look.night - .4f) / .6f); }
             Apply(look, r, set, false, force);
         }
 
@@ -388,7 +401,7 @@ namespace Magistrala
             if (split) { split.shadows.Override(s.splitS); split.highlights.Override(s.splitH); split.balance.Override(-15f); }
             Shader.SetGlobalFloat(WindowLightsId, LampLevel);
             // sunset / moon: the broad glitter path on the sea (Sea.shader), the dramatic sunset clouds (DaySky)
-            float sunsetK = held ? (golden ? 1 : 0) : (1 - DayK) * Mathf.Clamp01((SunElev + 9) / 5f) * Mathf.Clamp01((12 - SunElev) / 6f);
+            float sunsetK = held ? (golden ? 1 : 0) : (1 - DayK) * Mathf.Clamp01((SunElev + 9) / 5f) * Mathf.Clamp01((12 - SunElev) / 6f) * (Morning ? .3f : 1);
             Shader.SetGlobalFloat(GlitterId, Mathf.Max(sunsetK, s.night * .6f));
             if (skyMat) skyMat.SetFloat("_SunsetK", sunsetK);
             bool newSet = set != probeSet;

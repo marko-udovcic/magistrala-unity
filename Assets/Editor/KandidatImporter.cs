@@ -1036,7 +1036,7 @@ namespace Magistrala.EditorTools
         static int Tris(Mesh m) { int n = 0; if (!m) return 0; for (int s = 0; s < m.subMeshCount; s++) n += (int)m.GetIndexCount(s) / 3; return n; }
 
         /// one submesh group's triangles as a single-submesh mesh (vertices welded per source primitive), offset subtracted
-        static Mesh GroupMesh(Car c, List<Tri> ts, Vector3 off)
+        static Mesh GroupMesh(Car c, List<Tri> ts, Vector3 off, bool glass = false)
         {
             var mb = new MB(1); var map = new Dictionary<(int, int), int>();
             foreach (var t in ts)
@@ -1049,7 +1049,51 @@ namespace Magistrala.EditorTools
                     mb.T[0].Add(j);
                 }
             }
+            if (glass) GlassNormals(mb);
             return mb.ToMesh("g");
+        }
+
+        /// glass: the source normals must lie on the panes. (29. 11.: the bus37 model's glass had ~10 % of its vertex normals
+        /// near 90° off the pane — welded across the pane's rim / back face — and the sharp reflection smeared into zig-zag
+        /// streaks across every window.) When more than 1 % disagree, the normals are rebuilt from the faces: per corner the
+        /// area-weighted sum of the faces at that position within 35° (rims and back faces stay apart; curved panes stay smooth).
+        static void GlassNormals(MB mb)
+        {
+            var T = mb.T[0]; int nt = T.Count / 3; if (nt == 0) return;
+            var fn = new Vector3[nt]; int off = 0, all = 0;
+            for (int t = 0; t < nt; t++)
+            {
+                var a = mb.V[T[3 * t]]; fn[t] = Vector3.Cross(mb.V[T[3 * t + 1]] - a, mb.V[T[3 * t + 2]] - a);
+                var u = fn[t].normalized; if (u == Vector3.zero) continue;
+                for (int q = 0; q < 3; q++) { all++; if (Vector3.Dot(u, mb.N[T[3 * t + q]]) < .7f) off++; }
+            }
+            if (off <= all * .01f) return;
+            Vector3Int Q(Vector3 p) => new Vector3Int(Mathf.RoundToInt(p.x * 2000), Mathf.RoundToInt(p.y * 2000), Mathf.RoundToInt(p.z * 2000));
+            var at = new Dictionary<Vector3Int, List<int>>();
+            for (int t = 0; t < nt; t++) for (int q = 0; q < 3; q++)
+                {
+                    var key = Q(mb.V[T[3 * t + q]]);
+                    if (!at.TryGetValue(key, out var l)) at[key] = l = new List<int>();
+                    if (!l.Contains(t)) l.Add(t);
+                }
+            float cos = Mathf.Cos(35 * Mathf.Deg2Rad);
+            var V = new List<Vector3>(); var N = new List<Vector3>(); var UV = new List<Vector2>(); var NT = new List<int>(T.Count);
+            var map = new Dictionary<(int, Vector3Int), int>();
+            for (int t = 0; t < nt; t++)
+            {
+                var u = fn[t].normalized;
+                for (int q = 0; q < 3; q++)
+                {
+                    int vi = T[3 * t + q]; var n = Vector3.zero;
+                    if (u != Vector3.zero) foreach (int o in at[Q(mb.V[vi])]) if (Vector3.Dot(fn[o].normalized, u) >= cos) n += fn[o];
+                    n = n == Vector3.zero ? (u == Vector3.zero ? mb.N[vi] : u) : n.normalized;
+                    var nk = new Vector3Int(Mathf.RoundToInt(n.x * 500), Mathf.RoundToInt(n.y * 500), Mathf.RoundToInt(n.z * 500));
+                    if (!map.TryGetValue((vi, nk), out int j)) { j = V.Count; V.Add(mb.V[vi]); N.Add(n); UV.Add(mb.UV[vi]); map[(vi, nk)] = j; }
+                    NT.Add(j);
+                }
+            }
+            Debug.Log($"[kandidat] glass normals rebuilt: {off}/{all} corners were >45° off their pane; {mb.V.Count} -> {V.Count} vertices");
+            mb.V = V; mb.N = N; mb.UV = UV; mb.C.Clear(); mb.T[0] = NT;
         }
 
         /// UV-preserving decimation; when the UV seams stop it short of the target (fragmented atlases), again without them
@@ -1240,7 +1284,7 @@ namespace Magistrala.EditorTools
             }
 
             // LOD meshes: per group a mesh, simplified per level
-            var gm0 = groups.Select(g => GroupMesh(c, g.t, Vector3.zero)).ToList();
+            var gm0 = groups.Select(g => GroupMesh(c, g.t, Vector3.zero, g.role == "glass")).ToList();
             gm0[0] = CombineSame(gm0[0], plates);
             int nonInt = groups.Select((g, i) => g.role == "interior" ? 0 : Tris(gm0[i])).Sum();
             // LOD0 cap (dense models): body share of cfg.lod0 after the wheels' share (4 × 4 %)
@@ -1258,7 +1302,7 @@ namespace Magistrala.EditorTools
                     var body = lc.tris.Where(t => t.wheel < 0 && lc.km[t.mat].role != "hide").ToList();
                     int GroupIndex(Tri t) => groups.FindIndex(g => g.mat == (t.cls == C_GLASS ? -1 : t.mat) && g.cls == t.cls);
                     if (body.Any(t => GroupIndex(t) < 0)) throw new Exception($"{k} LOD{lod}: unmatched material/lamp group");
-                    return Combine(groups.Select((g, i) => GroupMesh(lc, body.Where(t => GroupIndex(t) == i).ToList(), Vector3.zero)).ToList(), $"{k}_lod{lod}");
+                    return Combine(groups.Select((g, i) => GroupMesh(lc, body.Where(t => GroupIndex(t) == i).ToList(), Vector3.zero, g.role == "glass")).ToList(), $"{k}_lod{lod}");
                 }
                 float q = Mathf.Clamp01(target / (float)Mathf.Max(1, nonInt));
                 var ms = new List<Mesh>();
