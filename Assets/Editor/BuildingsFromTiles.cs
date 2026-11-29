@@ -49,7 +49,7 @@ namespace Magistrala.EditorTools
             (-1162, -4163, 230), (-3603, -4341, 200), (-4356, -4458, 210), (-6145, -4708, 230), (-7760, -4625, 240),
             (-8146, -4373, 230), (-8447, -4374, 220), (-8821, -4223, 150),
         };
-        static bool InCore(double x, double z) { foreach (var c in Cores) if ((x - c.x) * (x - c.x) + (z - c.z) * (z - c.z) < c.r * c.r) return true; return false; }
+        internal static bool InCore(double x, double z) { foreach (var c in Cores) if ((x - c.x) * (x - c.x) + (z - c.z) * (z - c.z) < c.r * c.r) return true; return false; }
 
         /// the kuce2 showcase (owner's Street View comparison, about 500 houses): Kaštel Novi riva (Obala kralja Tomislava) and
         /// the Novi / Stari old cores, a capsule (game a -> b, radius). Only these get the new near / mid / far / hull pipeline;
@@ -154,7 +154,7 @@ namespace Magistrala.EditorTools
 
         public static void Build()
         {
-            PaketZgrade.ResetReplacements();
+            PaketZgrade.ResetReplacements(); SkladisteHale.Reset();
             var models = WorldData.Models();
             var root = WorldBuilder.Root("Buildings");
             // the package's roadside buildings (rects to clear ours under them)
@@ -229,6 +229,7 @@ namespace Magistrala.EditorTools
             {
                 bool road = false; foreach (var p in a.P) if (Yards.Clear(p.x, p.z).clear < .8) { road = true; break; }
                 if (road) { skipped++; nKatRoad++; continue; }
+                if (SkladisteHale.Replaced("kat:" + a.id)) { nPaket++; Yards.AddFoot(a.P); continue; } // a warehouse model stands here
                 var b = new Dictionary<string, object> { { "kind", a.kind }, { "h", a.h }, { "hSrc", "katastar" } };
                 if (a.facade != null) KatastarZgrade.nFacade++;
                 feed.Add((a.P, b, KatastarZgrade.Roof(a), a.facade, null)); nKatAdded++;
@@ -241,6 +242,7 @@ namespace Magistrala.EditorTools
                         if (Kasteli.Excluded(P, cx, cz, id)) { skipped++; nCastle++; continue; } // a castle model stands here (Kasteli.cs)
                         if (Benzinske.SkipTile(id)) { skipped++; continue; } // stations + stores precede pack halls
                         if (PaketZgrade.Replaced(id)) { nPaket++; continue; }
+                        if (SkladisteHale.Replaced(id)) { nPaket++; continue; } // the warehouse model (SkladisteHale.cs)
                         if (WorldData.FootDist(models, cx, cz) < 3 || Covered(rects, P, cx, cz)) { skipped++; if (Frontage.OldRoad(cx, cz)) Yards.Count("house: not built (on a model)"); continue; }
                         bool onFoot = false; foreach (var p in P) if (WorldData.FootDist(models, p.x, p.z) < 1.5) { onFoot = true; break; }
                         if (onFoot) { skipped++; if (Frontage.OldRoad(cx, cz)) Yards.Count("house: not built (on a model)"); continue; }
@@ -498,6 +500,8 @@ namespace Magistrala.EditorTools
             AcUnits(tr.transform);
             try { Debug.Log("[Magistrala] " + PaketZgrade.Place(root.transform, (x, z) => Ground(models, x, z)) + $", {nPaket} of ours replaced"); }
             catch (Exception e) { Debug.LogError("[Magistrala] paket: " + e); }
+            try { Debug.Log("[Magistrala] " + SkladisteHale.Place(root.transform, (x, z) => Ground(models, x, z))); }
+            catch (Exception e) { Debug.LogError("[Magistrala] skladišta: " + e); }
             Debug.Log($"[Magistrala] building LODs: near {triL[0] / 1000}k (to {NEAR_END} m), mid {triL[1] / 1000}k (to {MID_END} m), far {triL[2] / 1000}k (from {FAR_START} m), box {triL[3] / 1000}k (from {BOX_START} m), shadow hull {triL[4] / 1000}k");
             AssetDatabase.SaveAssets();
             // objects made by script do not dirty the scene: without this, SaveOpenScenes keeps the old buildings (and a player build too)

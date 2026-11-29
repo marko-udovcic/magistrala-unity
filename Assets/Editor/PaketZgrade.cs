@@ -226,7 +226,7 @@ namespace Magistrala.EditorTools
 
         // ------------------------------------------------------------------ the far level: a closed height-field hull
         const float CELLH = 1f;
-        static Geo Hull(List<Part> parts, Bounds bb, int plainLayer, out float fill, bool skirt = false)
+        internal static Geo Hull(List<Part> parts, Bounds bb, int plainLayer, out float fill, bool skirt = false)
         {
             int nx = Mathf.CeilToInt(bb.size.x / CELLH) + 1, nz = Mathf.CeilToInt(bb.size.z / CELLH) + 1;
             var h = new float[nx + 1, nz + 1]; var col = new Color[nx, nz]; var top = new float[nx, nz];
@@ -418,7 +418,7 @@ namespace Magistrala.EditorTools
         [Serializable] sealed class MetaFile { public List<ModelMeta> models = new List<ModelMeta>(); public List<string> layerKeys = new List<string>(); }
 
         /// footprint OBB (min-area rectangle of the convex hull) of the low vertices, model space
-        static (Vector2 c, Vector2 axis, float len, float wid) Obb(IEnumerable<Vector2> pts)
+        internal static (Vector2 c, Vector2 axis, float len, float wid) Obb(IEnumerable<Vector2> pts)
         {
             var P = pts.Distinct().OrderBy(p => p.x).ThenBy(p => p.y).ToList();
             float Cr(Vector2 o, Vector2 a, Vector2 b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);

@@ -124,6 +124,12 @@ Datoteke: `Assets/Textures/PolyHaven/*` (2k jpg; rive 1k) i `Assets/Textures/Sky
 ## CGTrader (Royalty Free licenca, kupljeni paket)
 - **"L4H1 truck isothermal van"** iz paketa **"30 Big collection of commercial vehicles"** (CGTrader) — Royalty Free — **izmijenjeno**: novi materijali, livreja firme, tablice, instrumenti, ručica mjenjača, razdvojeni kotači / vrata / volan / brisači, otvoren stražnji zid sanduka, smanjeni okovi i gume, LOD-ovi. Igračev kamion firme (`Assets/Resources/Vehicles/KombiL4H1/`, izvor `BalkanDriver/assets-src/kombi-l4h1/`, dorada za Unity `Tools/kombi-l4h1/`).
 
+- **Skladište „WSE_11”** (industrijska hala 25 × 26,5 × 8,55 m, LOD0–3, PBR teksture) — CGTrader, besplatni model,
+  **Royalty Free licenca** (korištenje u igri dopušteno; Marko potvrdio 29. 11. 2026). **Izmijenjeno**: uklonjena naljepnica s natpisom,
+  teksture smanjene na 1024, LOD0 i LOD2 zapečeni u jedan teksturni niz, četiri boje fasade, zamjena opeke betonom.
+  Izvor `BalkanDriver/assets-src/skladiste-wse11/`, u igri `Assets/Models/Paket/Izvor/skladiste-wse11.glb` → `Assets/Models/Paket/Skladiste*`
+  (`Assets/Editor/SkladisteHale.cs`).
+
 ## Unity paketi
 - glTFast (com.unity.cloud.gltfast), URP, Input System, Pipeline — Unity Technologies
 

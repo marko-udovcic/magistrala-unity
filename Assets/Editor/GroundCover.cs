@@ -88,6 +88,8 @@ namespace Magistrala.EditorTools
             if (OrtoOn && File.Exists(ORTO_PATH))
                 foreach (var o in MiniJson.L(MiniJson.O(MiniJson.Parse(File.ReadAllText(ORTO_PATH)))["surf"]))
                 { var d = MiniJson.O(o); surf.Add(new Surf { k = (string)d["k"], v = Arr(d["v"]), t = MiniJson.L(d["t"]).Select(x => (int)MiniJson.D(x)).ToArray() }); }
+            // the door aprons of the warehouse-model halls (SkladisteHale.cs, zgrade-skladista.json)
+            if (OrtoOn) surf.AddRange(SkladisteHale.Aprons());
             Parks.Clear();
             foreach (var o in MiniJson.L(j["parks"])) { var d = MiniJson.O(o); Parks.Add(((string)d["id"], (string)d["name"] ?? "", Arr(d["ring"]))); }
             Cars = MiniJson.L(j["cars"]).Select(Arr).ToList();

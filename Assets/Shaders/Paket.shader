@@ -120,6 +120,12 @@ Shader "Magistrala/Paket"
             albedo *= .95 + .1 * blot * vertical;
             albedo *= 1 - .35 * grime;
             albedo = lerp(albedo, albedo * half3(.92, .88, .8), grime * .6);
+            // dirt above .6 (the warehouse halls, SkladisteHale DIRT .8): visible rain streaks and a dusty band at the foot
+            half heavy = saturate((dirt - .6) * 5) * vertical;
+            half streak = heavy * saturate(leak.r * .7 + leak.g * .5);
+            half dust = heavy * saturate(1 - input.data.z / 2.2);
+            albedo *= 1 - .35 * streak;
+            albedo = lerp(albedo, albedo * half3(.78, .72, .62), saturate(dust * .7 + streak * .25));
             half contact = saturate(1 - input.data.z / .8); contact *= contact;
             half ao = 1 - vertical * .38 * contact;
             albedo *= lerp(1, ao, .55);
