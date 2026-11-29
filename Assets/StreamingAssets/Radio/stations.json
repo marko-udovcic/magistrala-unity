@@ -1,22 +1,70 @@
 {
   "stations": [
     {
-      "name": "Radio 101",
-      "url": "https://live.radio101.hr:9531/stream.mp3",
-      "website": "https://radio101.hr/live-radio101/",
+      "name": "Radio Dalmacija",
+      "url": "https://shoutcast.pondi.hr:9000/;stream/1",
+      "website": "https://radiodalmacija.hr/",
       "enabled": true
     },
     {
-      "name": "Hrvatski katolički radio",
+      "name": "HRT Radio Split",
+      "url": "http://29333.live.streamtheworld.com/SPLITAAC_SC",
+      "website": "https://radio.hrt.hr/radio-split",
+      "enabled": true
+    },
+    {
+      "name": "KLFM",
+      "url": "https://klfmorgborg.radioca.st/stream",
+      "website": "https://klfm.org/",
+      "enabled": true
+    },
+    {
+      "name": "Radio Sunce",
+      "url": "https://shoutcast.pondi.hr:8002/;",
+      "website": "https://www.radiosunce.com.hr/",
+      "enabled": true
+    },
+    {
+      "name": "Radio 101",
+      "url": "https://live.radio101.hr:9531/stream.mp3",
+      "website": "https://radio101.hr/",
+      "enabled": true
+    },
+    {
+      "name": "bravo!",
+      "url": "https://relay1.social3.hr/radio/8310/radio.mp3",
+      "website": "https://bravo.hr/",
+      "enabled": true
+    },
+    {
+      "name": "Otvoreni",
+      "url": "https://stream.otvoreni.hr/otvoreni",
+      "website": "https://www.otvoreni.hr/",
+      "enabled": true
+    },
+    {
+      "name": "HRT HR1",
+      "url": "https://playerservices.streamtheworld.com/api/livestream-redirect/PROGRAM1.mp3",
+      "website": "https://radio.hrt.hr/prvi-program",
+      "enabled": true
+    },
+    {
+      "name": "HRT HR2",
+      "url": "https://playerservices.streamtheworld.com/api/livestream-redirect/PROGRAM2.mp3",
+      "website": "https://radio.hrt.hr/drugi-program",
+      "enabled": true
+    },
+    {
+      "name": "HKR",
       "url": "https://stream.hkr.hr/hkr.mp3",
       "website": "https://hkr.hkm.hr/",
       "enabled": true
     },
     {
-      "name": "Radio Dalmacija (AAC - nije podržan)",
-      "url": "https://shoutcast.pondi.hr:9000/;stream/1",
-      "website": "https://radiodalmacija.hr/",
-      "enabled": false
+      "name": "Antena Zagreb",
+      "url": "https://audio.social3.hr/listen/antena_aac/stream",
+      "website": "https://antenazagreb.hr/",
+      "enabled": true
     }
   ]
 }

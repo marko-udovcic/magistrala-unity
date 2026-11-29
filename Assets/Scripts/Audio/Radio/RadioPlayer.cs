@@ -31,7 +31,7 @@ namespace Magistrala.Audio.Radio
         sealed class Entry
         {
             public string Name, Location;
-            public bool Internet;
+            public bool Internet, Unavailable;
             public AudioClip GameClip;
         }
         readonly List<Entry> entries = new List<Entry>();
@@ -40,7 +40,7 @@ namespace Magistrala.Audio.Radio
         MagistralaAudio audioSystem;
         Task<RadioCatalog> catalogTask;
         AudioClip[] gameTracks;
-        Mp3Session pending, active;
+        RadioSession pending, active;
         Coroutine localRoutine;
         UnityWebRequest localRequest;
         AudioClip ownedClip;
@@ -168,6 +168,7 @@ namespace Magistrala.Audio.Radio
                 if (kb.ctrlKey.isPressed) ReloadCatalog();
                 else SetPower(!Power);
             }
+            if (kb.tKey.wasPressedThisFrame) SetPower(!Power);
             if (kb.f5Key.wasPressedThisFrame) SetMute(!Muted);
             if (kb.pageDownKey.wasPressedThisFrame) Step(1);
             if (kb.pageUpKey.wasPressedThisFrame) Step(-1);
@@ -194,7 +195,12 @@ namespace Magistrala.Audio.Radio
         {
             if (entries.Count == 0) { Say("Dodaj glazbu u Documents/Magistrala/Glazba"); return; }
             Power = true; PlayerPrefs.SetInt("radio.power", 1);
-            Select((selected + direction + entries.Count) % entries.Count);
+            for (int step = 1; step <= entries.Count; step++)
+            {
+                int index = (selected + direction * step + entries.Count * 2) % entries.Count;
+                if (!entries[index].Unavailable) { Select(index); return; }
+            }
+            StopAllPlayback(); selected = -1; Say("Nema dostupnih stanica / glazbe");
         }
         void Select(int index)
         {
@@ -220,7 +226,7 @@ namespace Magistrala.Audio.Radio
             }
             if (entry.Internet || Path.GetExtension(entry.Location).Equals(".mp3", StringComparison.OrdinalIgnoreCase))
             {
-                pendingIndex = index; pending = new Mp3Session(entry.Location, !entry.Internet);
+                pendingIndex = index; pending = new RadioSession(entry.Location, !entry.Internet);
                 Buffering = true; Say(preservePlayback && activeIndex >= 0 ? "Lokalna glazba · ponovno spajanje…" : "Spajanje / međuspremnik…");
             }
             else localRoutine = StartCoroutine(LoadLocal(index));
@@ -248,6 +254,11 @@ namespace Magistrala.Audio.Radio
         void PollPending(float now)
         {
             if (pending == null) return;
+            if (pending.Unavailable)
+            {
+                entries[pendingIndex].Unavailable = true;
+                CancelPending(); Step(1); return;
+            }
             if (pending.Failed || now - startedAt > 20f)
             {
                 int index = pendingIndex; CancelPending();
@@ -365,7 +376,7 @@ namespace Magistrala.Audio.Radio
             HudStyle.Label(new Rect(rect.x + 12 * k, rect.y + 4 * k, w - 100 * k, 25 * k), Power ? StationName : "Radio · isključeno", HudStyle.St(16, true, HudStyle.Highlight));
             HudStyle.Label(new Rect(rect.xMax - 84 * k, rect.y + 4 * k, 72 * k, 25 * k), volumeLabel, HudStyle.St(14, false, HudStyle.Muted, TextAnchor.MiddleRight));
             HudStyle.Label(new Rect(rect.x + 12 * k, rect.y + 29 * k, w - 24 * k, 21 * k), Buffering || NowPlaying.Length == 0 ? Status : NowPlaying, HudStyle.St(14, false, Color.white));
-            HudStyle.Label(new Rect(rect.x + 12 * k, rect.y + 50 * k, w - 24 * k, 21 * k), "F6 radio · F5 tiho · PgUp/PgDn stanica · −/+ glasnoća", HudStyle.St(12, false, HudStyle.Muted));
+            HudStyle.Label(new Rect(rect.x + 12 * k, rect.y + 50 * k, w - 24 * k, 21 * k), "T/F6 radio · F5 tiho · PgUp/PgDn stanica · −/+ glasnoća", HudStyle.St(12, false, HudStyle.Muted));
         }
     }
 }
