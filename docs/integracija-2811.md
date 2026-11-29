@@ -25,6 +25,7 @@ Ako se obnavlja i sadržaj generiranih modela, prije geometrije izvršiti:
 | 2 | `Magistrala/Build terrain` | Teren prema modelima; ovo mora biti prije naknadnog usijecanja ulica i rive (`WorldBuilder.Terrain`). |
 | 3 | `Magistrala/Build sea` | More nakon osnovnog terena (`WorldBuilder.Sea`). |
 | 4 | `Magistrala/Build streets` | Gradi mrežu, masku pokrivenosti, usijeca teren i na kraju već poziva `RivaBuilder.Build()`. |
+| 4a | `Magistrala/Sidewalks: export per edge (provjera)` | Nogostupi iz podataka (`Assets/Editor/nogostupi-*.json`, `StreetsSidewalkOverrides.cs`) primjenjuju se unutar `Build streets`, koji na kraju već piše `Assets/Generated/Streets/sidewalk-export.json`; meni ga samo ponovno ispiše (nakon `Build streets` u istoj sesiji). Provjera: `python3 tools/world/mapillary/nogostupi/provjera.py --game-export <taj put>` u BalkanDriveru. |
 | 5 | `Magistrala/Igra: podaci (stajališta, graf cesta)` | Prvi prolaz podataka: aktualni graf i dostavne niše trebaju vegetaciji, benzinskim postajama, rekvizitima, stanicama i detaljima. Meni usput peče kartu; završno pečenje je korak 25. |
 | 6 | `Magistrala/Zgrade: paket (hale, škole)` | **Odabrani meni za puni rebuild zgrada.** Poziva `BuildingsFromTiles.Build`: najprije modelske i tile zgrade, zatim `PaketZgrade.Place`. Svi skipovi vrijede zajedno. `Magistrala/Build tile buildings` je ekvivalentna alternativa; ne treba pokretati oba. |
 | 7 | `Magistrala/Kašteli: postavi` | Zamjene iz `Assets/Editor/kasteli-postava.json`; postaviti prije drveća. |

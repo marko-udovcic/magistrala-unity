@@ -292,10 +292,11 @@ namespace Magistrala.EditorTools
                         for (int i = 0; i + 2 < vl.Count; i += 3) R.Fill(vl[i], vl[i + 1], vl[i + 2], 3);
                     }
                 }
+                var refs = SwRefsOfModel(m);
                 foreach (var road in j.roads)
                 {
-                    StripsAlong(m, R, road.p, road.w);
-                    if (road.lvl==0) ShouldersAlong(R,road.p,road.w);
+                    StripsAlong(m, R, road.p, road.w, refs);
+                    if (road.lvl==0) ShouldersAlong(R,road.p,road.w,refs);
                 }
             }
             return $"model gravel shoulders: {modelShoulderMetres:F0} m; model sidewalks: {stripRuns} runs, {stripLen / 1000:F2} km (samples skipped: {stripSkipModel} the model has one, {stripSkipConflict} paving / street in the way, {stripSkipRural} not built-up, {stripSkipWall} wall / guardrail at the asphalt, {stripSkipGround} ground off the kerb)";
@@ -341,7 +342,7 @@ namespace Magistrala.EditorTools
                     GravelPoint(b,brx,brz,range.Item2),GravelPoint(a,arx,arz,range.Item2),Vector3.up,drop,false);
             // Deliberately no cover/vegetation mask and no terrain carve from shoulder geometry.
         }
-        static void ShouldersAlong(MRaster raster,List<double[]> poly,double width)
+        static void ShouldersAlong(MRaster raster,List<double[]> poly,double width,List<SwRef> refs=null)
         {
             var points=new List<Vector2>();
             for(int seg=0;seg+1<poly.Count;seg++)
@@ -362,6 +363,7 @@ namespace Magistrala.EditorTools
                     var outward=new Vector2(-tangent.y,tangent.x)*side;directions[i]=outward;
                     var p=points[i];double rx=outward.x,rz=outward.y;
                     if(raster.At(p.x,p.y)!=1) continue;
+                    if(refs!=null && refs.Count>0 && SwStateXZ(refs,p.x,p.y,tangent.x,tangent.y,side)?.kind=="none") continue; // (data: nothing on this side)
                     double last=-1;int miss=0;
                     for(double u=0;u<=width/2+3;u+=.1)
                     {
@@ -416,7 +418,7 @@ namespace Magistrala.EditorTools
             }
         }
 
-        static void StripsAlong(MX m, MRaster R, List<double[]> poly, double w)
+        static void StripsAlong(MX m, MRaster R, List<double[]> poly, double w, List<SwRef> refs = null)
         {
             // resample every metre
             var P = new List<double[]>();
@@ -436,13 +438,17 @@ namespace Magistrala.EditorTools
                 var e = edges[h.ei]; bool d8 = IsD8(e) || Regex.IsMatch(e.rf, @"^D\s?8$");
                 if (d8 || e.type == "motorway" || e.type == "trunk" || e.type == "ramp" || e.spur != null || e.roundabout) bad++; else good++;
             }
-            if (bad >= good) return;
             var tx = new double[N]; var tz = new double[N];
             for (int i = 0; i < N; i++)
             {
                 var a = P[Math.Max(0, i - 2)]; var b = P[Math.Min(N - 1, i + 2)]; double l = Math.Sqrt(Sq(b[0] - a[0]) + Sq(b[1] - a[1])); if (l < 1e-9) l = 1;
                 tx[i] = (b[0] - a[0]) / l; tz[i] = (b[1] - a[1]) / l;
             }
+            // data overrides (StreetsSidewalkOverrides.cs) per side and sample; a road the rule skips (ramps …) gets only its listed spans
+            var ivS = new SwIv[2][]; bool hasOv = false;
+            for (int si = 0; si < 2; si++) { ivS[si] = new SwIv[N]; if (refs == null || refs.Count == 0) continue; for (int i = 0; i < N; i++) if ((ivS[si][i] = SwStateXZ(refs, P[i][0], P[i][1], tx[i], tz[i], si == 0 ? -1 : 1)) != null) hasOv = true; }
+            if (bad >= good && !hasOv) return;
+            bool onlyListed = bad >= good;
             // built-up: a building on either side, ±30 m
             var builtAny = new bool[N];
             for (int i = 0; i < N; i++)
@@ -451,9 +457,11 @@ namespace Magistrala.EditorTools
             foreach (int side in new[] { -1, 1 })
             {
                 var ok = new bool[N]; var soft = new bool[N]; var E = new double[N]; var Y = new double[N]; var Wd = new double[N]; var Gy = new double[N];
+                var iv1 = ivS[side < 0 ? 0 : 1];
                 for (int i = 0; i < N; i++)
                 {
-                    double cx = P[i][0], cz = P[i][1], rx = -tz[i] * side, rz = tx[i] * side;
+                    double cx = P[i][0], cz = P[i][1], rx = -tz[i] * side, rz = tx[i] * side; var iv = iv1[i];
+                    if (onlyListed && iv == null) continue;
                     if (R.At(cx, cz) != 1) { soft[i] = true; continue; } // (centre off the model's asphalt: another tile's / an intersection's)
                     double lastA = -1; int miss = 0;
                     for (double u = 0; u <= w / 2 + 3; u += .1)
@@ -467,9 +475,10 @@ namespace Magistrala.EditorTools
                     // the model's own sidewalk / island beside the asphalt
                     bool model = false;
                     for (double u = e; u <= e + 2.5 && !model; u += .1) if (R.At(cx + rx * u, cz + rz * u) == 2) model = true;
+                    if (iv?.kind == "none") { if (!model && i + 1 < N) SwStripRow(refs, P[i][0], P[i][1], P[i + 1][0], P[i + 1][1], side, "none", double.NaN, 0, 0, 0); iv = null; } // (verified only where the model has none of its own; decided as before, cut below)
                     if (model) { stripSkipModel++; continue; }
                     double ex = cx + rx * e, ez = cz + rz * e;
-                    double wd = FitWidth(ex, ez, rx, rz); if (wd <= 0) { stripSkipWall++; continue; }
+                    double wd = iv == null ? FitWidth(ex, ez, rx, rz) : iv.kind == "kerb_only" ? .03 : FitWidthTo(ex, ez, rx, rz, iv.w - .15); if (wd <= 0) { stripSkipWall++; continue; }
                     bool clash = false;
                     for (double u = .15; u <= wd + .15 && !clash; u += .1)
                         foreach (double al in new[] { -.6, 0, .6 })
@@ -483,14 +492,15 @@ namespace Magistrala.EditorTools
                     if (!float.IsNaN(g) && (g < y - 1.2 || g > y + .6)) { stripSkipGround++; soft[i] = true; continue; }
                     ok[i] = true; E[i] = e; Y[i] = y; Wd[i] = wd; Gy[i] = float.IsNaN(g) ? y - .4 : g;
                 }
-                for (int i = 0; i < N; i++) if (ok[i] && !bu[i]) { ok[i] = false; soft[i] = true; stripSkipRural++; }
+                bool Act(int i) => iv1[i] != null && iv1[i].kind != "none"; var keep = new bool[N];
+                for (int i = 0; i < N; i++) if (ok[i] && !bu[i] && !Act(i)) { ok[i] = false; soft[i] = true; stripSkipRural++; }
                 // smoothing (median edge / height over ±2, the narrowest width over ±1), runs under 6 m dropped
                 var E2 = (double[])E.Clone(); var Y2 = (double[])Y.Clone(); var W2a = (double[])Wd.Clone();
                 for (int i = 0; i < N; i++)
                 {
                     if (!ok[i]) continue;
                     var le = new List<double>(); var ly = new List<double>(); double mw = Wd[i];
-                    for (int k = Math.Max(0, i - 2); k <= Math.Min(N - 1, i + 2); k++) if (ok[k]) { le.Add(E[k]); ly.Add(Y[k]); if (Math.Abs(k - i) <= 1) mw = Math.Min(mw, Wd[k]); }
+                    for (int k = Math.Max(0, i - 2); k <= Math.Min(N - 1, i + 2); k++) if (ok[k]) { le.Add(E[k]); ly.Add(Y[k]); if (Math.Abs(k - i) <= 1 && iv1[k] == iv1[i]) mw = Math.Min(mw, Wd[k]); }
                     le.Sort(); ly.Sort(); E2[i] = le[le.Count / 2]; Y2[i] = ly[ly.Count / 2]; W2a[i] = mw;
                 }
                 // runs joined over gaps under 6 m that nothing hard interrupts (no mouth / paving / street / wall in the strip: a
@@ -500,7 +510,7 @@ namespace Magistrala.EditorTools
                     if (ok[i] || !ok[i - 1]) continue;
                     int g1 = i; while (g1 < N && !ok[g1]) g1++;
                     if (g1 >= N || g1 - i >= 6) { i = g1; continue; }
-                    bool allSoft = true; for (int k = i; k < g1; k++) if (!soft[k]) allSoft = false;
+                    bool allSoft = iv1[i - 1] == iv1[g1]; for (int k = i; k < g1; k++) if (!soft[k] || iv1[k] != iv1[g1]) allSoft = false;
                     if (allSoft)
                         for (int k = i; k < g1; k++)
                         {
@@ -513,10 +523,21 @@ namespace Magistrala.EditorTools
                 {
                     if (!ok[i]) { i++; continue; }
                     int j0 = i; while (i < N && ok[i]) i++; int j1 = i - 1;
-                    if (j1 - j0 < 15) continue;
+                    bool listed = false; for (int k = j0; k <= j1; k++) if (Act(k) || keep[k]) listed = true;
+                    if (j1 - j0 < (listed ? 2 : 15)) continue;
+                    // "none" cut out of the run (decided as before, so the rest keeps its length); the pieces drawn separately
+                    bool cutNone = false; for (int k = j0; k <= j1; k++) if (iv1[k]?.kind == "none") cutNone = true;
+                    if (cutNone)
+                    {
+                        for (int k = j0; k <= j1; k++) if (iv1[k]?.kind == "none") ok[k] = false;
+                        i = j0; // (re-run over the pieces: they are ≥ 2 m or dropped, below)
+                        for (int k = j0; k <= j1; k++) if (ok[k]) keep[k] = true;
+                        continue;
+                    }
                     // lowered kerb at a run end inside the road (the polyline's own ends continue into the next tile / street)
                     bool rampA = j0 > 0, rampB = j1 < N - 1;
-                    double Kh(int k) { double d = Math.Min(rampA ? k - j0 : 1e9, rampB ? j1 - k : 1e9); return CesteCrossings.KerbHeight(P[k][0],P[k][1],.02 + .13 * Smooth(d / 1.5)); }
+                    double Kf(int k) => !Act(k) ? .15 : Math.Max(.01, iv1[k].k);
+                    double Kh(int k) { double d = Math.Min(rampA ? k - j0 : 1e9, rampB ? j1 - k : 1e9), f = Kf(k), lo = Math.Min(.02, f); return CesteCrossings.KerbHeight(P[k][0],P[k][1],lo + (f - lo) * Smooth(d / 1.5)); }
                     G Pt(int k, double du, double dy) { double rx = -tz[k] * side, rz = tx[k] * side, u = E2[k] - .15 + du; return new G(P[k][0] + rx * u, Y2[k] + dy, P[k][1] + rz * u); }
                     for (int k = j0; k < j1; k++)
                     {
@@ -529,7 +550,8 @@ namespace Magistrala.EditorTools
                         Quad(MAT_KERB, Pt(k, 0, ka-ba), Pt(q, 0, kb-bb), Pt(q, bb*arc, kb-bb*arc), Pt(k, ba*arc, ka-ba*arc), (Vector3.up-outA*2.4142f).normalized, Drop.None, false);
                         Quad(MAT_KERB, Pt(k, ba*arc, ka-ba*arc), Pt(q, bb*arc, kb-bb*arc), Pt(q, bb, kb), Pt(k, ba, ka), (Vector3.up*2.4142f-outA).normalized, Drop.None, false);
                         Quad(MAT_KERB, Pt(k, ba, ka), Pt(q, bb, kb), Pt(q, .18, kb), Pt(k, .18, ka), Vector3.up, Drop.None, false);
-                        Quad(MAT_WALK, Pt(k, .18, ka), Pt(q, .18, kb), Pt(q, wb, kb), Pt(k, wa, ka), Vector3.up, Drop.None, false);
+                        if (wa > .181 || wb > .181) Quad(MAT_WALK, Pt(k, .18, ka), Pt(q, .18, kb), Pt(q, wb, kb), Pt(k, wa, ka), Vector3.up, Drop.None, false);
+                        if (Act(k) || Act(q)) SwStripRow(refs, P[k][0], P[k][1], P[q][0], P[q][1], side, Math.Max(wa, wb) <= .19 ? "kerb_only" : "sidewalk", (wa + wb) / 2, ka, kb, Kf(k));
                         Quad(MAT_KERB, Pt(k, wa, ka), Pt(q, wb, kb), Pt(q, wb, gb), Pt(k, wa, ga), outA, Drop.None, false);
                         Quad(-1, Pt(k, 0, ka), Pt(q, 0, kb), Pt(q, wb, kb), Pt(k, wa, ka), Vector3.up, Drop.None, true);
                         var ca = Pt(k, wa / 2, 0); var cb = Pt(q, wb / 2, 0);
