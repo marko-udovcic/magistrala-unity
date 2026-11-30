@@ -20,7 +20,7 @@ namespace Magistrala.Game
                 if (!sources[i]) { Debug.LogWarning($"[zdravko] missing Resources/{dir}{i}.glb; not parked"); return; }
             }
 
-            var p = new Vector3(-2496f, stop.bay.y, 216f);
+            var p = new Vector3(-2500.2f, stop.bay.y, 216f); // 30.11.: on the concrete bay next to the third van (was -2496: half on the grass)
             p.y = GroundY(p); // same surface selection as vans; excludes canopy roofs
             var root = new GameObject("Parkiran_Zdravko");
             root.transform.SetParent(transform, false);

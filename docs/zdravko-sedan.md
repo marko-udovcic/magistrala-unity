@@ -7,7 +7,7 @@ Unity import, like the player vans. The GLBs are unchanged copies of
 No KandidatImporter conversion is needed: that path makes traffic shader assets,
 whereas this car keeps the authored paint/glass/lamp slots for VehicleLook.
 
-The root parks at **Unity x/z -2496.00 / 216.00, heading 180 degrees** (+Z forward,
+The root parks at **Unity x/z -2500.20 / 216.00, heading 180 degrees** (+Z forward,
 nose south), using the warehouse stop's height and the vans' ground raycast.
 This is the east side of the warehouse yard: door -2509.48 / 211.31, loading bay
 -2509.52 / 217.01, south building facade around z=211.3. The 5.25 m car's nose
@@ -30,7 +30,7 @@ Lead verification in a newly imported/built player:
   the warehouse without a saved position. No `-nojob` (it disables game setup).
 - Look east from the loading bay, or drive out and inspect the sedan. Check
   wheel contact, door access, van spawns/swapping and the driveway/loading path.
-- Check `[zdravko] parked at x=-2496.00 y=... z=216.00, heading=180` in the log.
+- Check `[zdravko] parked at x=-2500.20 y=... z=216.00, heading=180` in the log.
   `[vozlook] zdravko: ...` reports material treatment unless `-vozlook 0` is used.
 - Repeat the same flags with `-zdravko 0` for A/B: no sedan or parked log.
 - Walk/drive the viewing distance to inspect all three LODs; use `-clock 22:00`
